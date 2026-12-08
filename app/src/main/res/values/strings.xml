@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TwinWall</string>
+    <string name="tab_outer_albums">앨범(외부)</string>
+    <string name="tab_inner_albums">앨범(내부)</string>
+    <string name="tab_settings">설정</string>
+    <string name="help_title">도움말</string>
+    <string name="back">뒤로</string>
+    <string name="cancel">취소</string>
+    <string name="delete">삭제</string>
+    <string name="save">저장</string>
+    <string name="undo">실행 취소</string>
+    <string name="open_settings">설정 열기</string>
+    <string name="ok">확인</string>
+    <string name="wallpaper_description">앨범의 사진을 외부/내부 화면에 따로 주기적으로 바꿔 보여 줍니다</string>
+
+    <!-- 배경 적용 안내 (plan.md §6.1) -->
+    <string name="banner_not_applied_both">외부·내부 화면에 배경이 적용되지 않았습니다</string>
+    <string name="banner_not_applied_outer">외부 화면에 배경이 적용되지 않았습니다</string>
+    <string name="banner_not_applied_inner">내부 화면에 배경이 적용되지 않았습니다</string>
+    <string name="banner_choose_home_and_lock">적용 화면에서 \"홈 화면 및 잠금화면\"을 고르세요</string>
+    <string name="banner_apply">적용하기</string>
+    <string name="banner_media_denied">사진 접근 권한이 없어 사진을 표시할 수 없습니다</string>
+    <string name="banner_media_partial">사진 권한이 \"선택한 사진만 허용\"이라 사진을 표시할 수 없습니다. \"모두 허용\"으로 바꿔 주세요</string>
+    <string name="banner_fold_to_apply">외부 화면의 배경은 외부 화면에서 적용해야 합니다. 기기를 접은 뒤 이 버튼을 다시 눌러 주세요.</string>
+    <string name="banner_unfold_to_apply">내부 화면의 배경은 내부 화면에서 적용해야 합니다. 기기를 편 뒤 이 버튼을 다시 눌러 주세요.</string>
+
+    <!-- 앨범 목록 (plan.md §6.2) -->
+    <string name="album_list_empty">앨범이 없습니다\n아래 + 버튼으로 앨범을 만드세요</string>
+    <string name="album_create">새 앨범</string>
+    <string name="album_create_confirm">만들기</string>
+    <string name="album_name_hint">앨범 이름</string>
+    <string name="album_image_count">%1$d장</string>
+    <string name="album_active_badge">표시 중</string>
+    <string name="album_start">시작</string>
+    <string name="album_next_image">다음 사진</string>
+    <string name="album_delete_title">\'%1$s\' 앨범을 삭제할까요?</string>
+    <string name="album_delete_active_warning">지금 이 화면에 표시 중인 앨범입니다. 삭제하면 이 화면의 배경이 비게 됩니다.</string>
+
+    <!-- 앨범 상세 (plan.md §6.3) -->
+    <string name="album_detail_empty">사진이 없습니다\n오른쪽 위 + 버튼으로 사진을 추가하세요</string>
+    <string name="album_rename">이름 변경</string>
+    <string name="album_sort">정렬</string>
+    <string name="album_add_images">사진 추가</string>
+    <string name="image_current">지금 표시 중</string>
+    <string name="image_missing_title">원본을 찾을 수 없습니다</string>
+    <string name="image_missing_message">원본 사진이 지워졌거나 옮겨졌습니다. 앨범에서 삭제할까요?</string>
+    <string name="image_remove_from_album">앨범에서 삭제</string>
+    <string name="import_added">%1$d장 추가</string>
+    <string name="import_skipped">%1$d장은 이미 있음</string>
+    <string name="import_failed">%1$d장은 가져오지 못함</string>
+    <string name="sort_done">정렬했습니다</string>
+    <string name="sort_name_asc">이름 오름차순</string>
+    <string name="sort_name_desc">이름 내림차순</string>
+    <string name="sort_taken_asc">촬영일 오래된 순</string>
+    <string name="sort_taken_desc">촬영일 최근 순</string>
+    <string name="sort_added_asc">추가일 오래된 순</string>
+    <string name="sort_added_desc">추가일 최근 순</string>
+
+    <!-- 이미지 뷰어 (plan.md §6.4) -->
+    <string name="viewer_set_wallpaper">배경으로 설정</string>
+    <string name="viewer_set_done">배경으로 설정했습니다</string>
+    <string name="viewer_crop">크롭</string>
+    <string name="viewer_original">원본 전체</string>
+    <string name="viewer_delete_title">앨범에서 삭제할까요?</string>
+    <string name="viewer_delete_message">원본 사진은 지우지 않습니다.</string>
+
+    <!-- 표시 범위 편집 (plan.md §6.5) -->
+    <string name="crop_reset">리셋</string>
+    <string name="crop_area_description">표시 범위 편집 영역. 두 손가락으로 확대·축소하고, 끌어서 이동합니다</string>
+    <string name="crop_discard_message">변경 사항을 버릴까요?</string>
+    <string name="crop_discard">버리기</string>
+
+    <!-- 설정 (plan.md §6.6) -->
+    <string name="settings_section_interval">전환 주기</string>
+    <string name="settings_interval_outer">외부 화면</string>
+    <string name="settings_interval_inner">내부 화면</string>
+    <string name="settings_interval_hint">지금 켜져 있는 화면의 시간만, 화면이 켜져 있는 동안(잠금화면 포함) 흐릅니다. 다른 앱을 쓰는 중에 주기가 되면 홈 화면으로 돌아올 때 바뀝니다.</string>
+    <string name="settings_interval_off">0이면 주기 전환을 끕니다</string>
+    <string name="settings_interval_error_number">숫자만 입력하세요</string>
+    <string name="settings_interval_error_range">10초 ~ 365일 사이로 입력하세요(0은 끄기)</string>
+    <string name="unit_seconds">초</string>
+    <string name="unit_minutes">분</string>
+    <string name="unit_hours">시간</string>
+    <string name="unit_days">일</string>
+    <string name="settings_section_gesture">제스처 (홈 화면)</string>
+    <string name="settings_double_tap">더블탭</string>
+    <string name="settings_triple_tap">트리플탭</string>
+    <string name="settings_gesture_hint">홈 화면의 빈 곳을 탭하세요. 트리플탭에 동작을 지정하면 더블탭은 0.3초 뒤에 반응합니다.</string>
+    <string name="gesture_none">없음</string>
+    <string name="gesture_next">다음 이미지</string>
+    <string name="gesture_previous">이전 이미지</string>
+    <string name="settings_section_auto">자동 전환</string>
+    <string name="settings_advance_on_home">홈 화면이 표시될 때 다음 이미지</string>
+    <string name="settings_advance_on_unlock">화면 잠금 해제 시 다음 이미지</string>
+    <string name="settings_section_other">기타</string>
+    <string name="settings_apply_status">배경 적용 상태</string>
+    <string name="settings_apply_status_value">외부: %1$s · 내부: %2$s</string>
+    <string name="settings_applied">적용됨</string>
+    <string name="settings_not_applied">적용 안 됨</string>
+    <string name="settings_media_permission">사진 접근 권한</string>
+    <string name="settings_media_full">모두 허용</string>
+    <string name="settings_media_partial">일부만 허용 (모두 허용이 필요합니다)</string>
+    <string name="settings_media_denied">허용 안 됨</string>
+    <string name="settings_screen_info">화면 정보</string>
+    <string name="settings_screen_info_value">외부 %1$d×%2$d · 내부 %3$d×%4$d</string>
+    <string name="settings_version">버전 %1$s</string>
+
+    <!-- 도움말 (plan.md §6.7) -->
+    <string name="help_apply_title">배경 적용하기</string>
+    <string name="help_apply_body">• 외부 화면과 내부 화면의 배경은 따로 저장됩니다. 기기를 접은 상태에서 한 번, 편 상태에서 한 번 \"적용하기\"를 눌러 주세요.\n• 적용 화면에서는 \"홈 화면 및 잠금화면\"을 고르세요. \"홈 화면\"만 고르면 잠금화면에는 다른 배경이 나옵니다.\n• 앱을 강제 종료하면 시스템이 배경을 기본값으로 되돌립니다. 그때는 다시 적용해 주세요.</string>
+    <string name="help_album_title">앨범</string>
+    <string name="help_album_body">• 외부 앨범과 내부 앨범은 따로 관리합니다. 각 화면에 표시할 앨범을 \"시작\"으로 고릅니다.\n• 사진을 탭하면 뷰어가 열리고, \"크롭\"으로 화면에 보일 범위를 정할 수 있습니다.\n• 같은 사진의 표시 범위는 같은 화면 종류의 앨범끼리 공유됩니다.</string>
+    <string name="help_interval_title">전환 주기</string>
+    <string name="help_interval_body">• 지금 켜져 있는 화면의 시간만, 화면이 켜져 있는 동안(잠금화면 포함) 흐릅니다. 펼쳐서 쓰는 동안 외부 화면의 시간은 멈춥니다.\n• 다른 앱을 쓰는 중에 주기가 되면, 홈 화면으로 돌아올 때 바뀝니다.</string>
+    <string name="help_gesture_title">홈 화면 제스처</string>
+    <string name="help_gesture_body">• 홈 화면의 빈 곳을 두 번 또는 세 번 탭해서 다음·이전 사진으로 넘길 수 있습니다. 동작은 설정에서 지정합니다.\n• 홈 앱이 빈 곳 탭을 알려 주는 경우, 아이콘이나 위젯 위 탭에는 반응하지 않습니다.\n• One UI의 \"두 번 눌러 화면 끄기\"(설정 &gt; 유용한 기능 &gt; 모션 및 제스처)나 홈 앱의 두 번 탭 기능이 켜져 있으면 더블탭과 겹칩니다. 끄거나 트리플탭을 쓰세요.</string>
+    <string name="help_photo_title">사진 권한</string>
+    <string name="help_photo_body">• 사진을 읽으려면 사진 접근 권한을 \"모두 허용\"으로 해야 합니다.\n• 원본 사진을 지우거나 옮기면 앨범에 깨진 사진(⚠)으로 표시되고, 배경에서는 건너뜁니다.</string>
+
+    <!-- 사진 권한 (plan.md §1.3) -->
+    <string name="permission_denied_title">사진 접근 권한이 필요합니다</string>
+    <string name="permission_denied_message">배경으로 쓸 사진을 읽으려면 사진 접근 권한이 필요합니다. 설정에서 사진 권한을 허용해 주세요.</string>
+    <string name="permission_partial_title">모든 사진 허용이 필요합니다</string>
+    <string name="permission_partial_message">"선택한 사진만 허용" 상태에서는 고른 사진을 읽을 수 없습니다. 설정에서 사진 권한을 "모두 허용"으로 바꿔 주세요.</string>
+</resources>

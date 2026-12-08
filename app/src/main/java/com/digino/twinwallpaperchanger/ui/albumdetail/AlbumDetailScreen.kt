@@ -1,0 +1,415 @@
+package com.digino.twinwallpaperchanger.ui.albumdetail
+
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.digino.twinwallpaperchanger.R
+import com.digino.twinwallpaperchanger.appContainer
+import com.digino.twinwallpaperchanger.data.db.AlbumImageItem
+import com.digino.twinwallpaperchanger.data.display.DisplaySizes
+import com.digino.twinwallpaperchanger.data.media.MediaAccess
+import com.digino.twinwallpaperchanger.domain.model.SortCriterion
+import com.digino.twinwallpaperchanger.ui.components.CenteredMessage
+import com.digino.twinwallpaperchanger.ui.components.ConfirmDialog
+import com.digino.twinwallpaperchanger.ui.components.CroppedImage
+import com.digino.twinwallpaperchanger.ui.components.TextInputDialog
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyGridState
+
+/** 앨범 상세(plan.md §6.3). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AlbumDetailScreen(
+    albumId: Long,
+    openPickerOnStart: Boolean,
+    onBack: () -> Unit,
+    onOpenImage: (imageId: Long) -> Unit,
+) {
+    val context = LocalContext.current
+    val container = context.appContainer
+    val viewModel = viewModel(key = "album-$albumId") {
+        AlbumDetailViewModel(albumId, container.albums, container.importer) {
+            container.mediaPermission.current() == MediaAccess.FULL
+        }
+    }
+    val album by viewModel.album.collectAsStateWithLifecycle()
+    val items by viewModel.items.collectAsStateWithLifecycle()
+    val importing by viewModel.importing.collectAsStateWithLifecycle()
+
+    val snackbar = remember { SnackbarHostState() }
+    var renaming by remember { mutableStateOf(false) }
+    var sorting by remember { mutableStateOf(false) }
+    var permissionProblem by remember { mutableStateOf<MediaAccess?>(null) }
+    var brokenImage by remember { mutableStateOf<AlbumImageItem?>(null) }
+
+    // 사진 추가: 권한 확인 → Photo Picker → 가져오기(plan.md §1.3)
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+        viewModel.importPicked(uris.map { it.toString() })
+    }
+    val launchPicker = {
+        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+    val permissionRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        when (val access = container.mediaPermission.current()) {
+            MediaAccess.FULL -> launchPicker()
+            else -> permissionProblem = access
+        }
+    }
+    val requestAdd = {
+        if (container.mediaPermission.current() == MediaAccess.FULL) {
+            launchPicker()
+        } else {
+            permissionRequest.launch(container.mediaPermission.requestPermissions)
+        }
+    }
+    var autoPickerDone by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (openPickerOnStart && !autoPickerDone) {
+            autoPickerDone = true
+            requestAdd()
+        }
+    }
+
+    val messages = DetailMessages.load()
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            when (event) {
+                is AlbumDetailEvent.Imported -> snackbar.showSnackbar(messages.imported(event))
+                is AlbumDetailEvent.Sorted -> {
+                    val result = snackbar.showSnackbar(messages.sorted, actionLabel = messages.undo)
+                    if (result == SnackbarResult.ActionPerformed) viewModel.undoSort(event.previousOrder)
+                }
+            }
+        }
+    }
+
+    val screenAspect = album?.screen?.let { screen ->
+        remember(screen) { DisplaySizes.read(context).getValue(screen).aspect }
+    }
+
+    Scaffold(
+        topBar = {
+            Column {
+                TopAppBar(
+                    title = {
+                        Text(
+                            album?.name.orEmpty(),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.clickable { renaming = true },
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.back))
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { renaming = true }) {
+                            Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.album_rename))
+                        }
+                        IconButton(onClick = { sorting = true }, enabled = !items.isNullOrEmpty()) {
+                            Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = stringResource(R.string.album_sort))
+                        }
+                        IconButton(onClick = requestAdd, enabled = !importing) {
+                            Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.album_add_images))
+                        }
+                    },
+                )
+                if (importing) LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        val list = items
+        when {
+            list == null || screenAspect == null -> Unit
+            list.isEmpty() -> CenteredMessage(stringResource(R.string.album_detail_empty), Modifier.padding(padding))
+            else -> ImageGrid(
+                items = list,
+                currentImageId = album?.currentImageId,
+                aspect = screenAspect,
+                contentPadding = padding,
+                onReorder = viewModel::reorder,
+                onClick = { item ->
+                    if (item.missing) brokenImage = item else onOpenImage(item.imageId)
+                },
+            )
+        }
+    }
+
+    if (renaming) {
+        TextInputDialog(
+            title = stringResource(R.string.album_rename),
+            initial = album?.name.orEmpty(),
+            placeholder = stringResource(R.string.album_name_hint),
+            confirmLabel = stringResource(R.string.save),
+            onConfirm = viewModel::rename,
+            onDismiss = { renaming = false },
+        )
+    }
+    if (sorting) {
+        SortSheet(
+            onSelect = { criterion, ascending -> viewModel.sort(criterion, ascending) },
+            onDismiss = { sorting = false },
+        )
+    }
+    brokenImage?.let { item ->
+        ConfirmDialog(
+            title = stringResource(R.string.image_missing_title),
+            message = stringResource(R.string.image_missing_message),
+            confirmLabel = stringResource(R.string.image_remove_from_album),
+            onConfirm = { viewModel.remove(item.imageId) },
+            onDismiss = { brokenImage = null },
+        )
+    }
+    permissionProblem?.let { access ->
+        PermissionDialog(
+            partial = access == MediaAccess.PARTIAL,
+            onOpenSettings = {
+                context.startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+                )
+            },
+            onDismiss = { permissionProblem = null },
+        )
+    }
+}
+
+/** 썸네일은 대상 화면 비율. 길게 눌러 끌면 순서를 바꾼다(plan.md §6.3). */
+@Composable
+private fun ImageGrid(
+    items: List<AlbumImageItem>,
+    currentImageId: Long?,
+    aspect: Float,
+    contentPadding: PaddingValues,
+    onReorder: (List<Long>) -> Unit,
+    onClick: (AlbumImageItem) -> Unit,
+) {
+    val haptic = LocalHapticFeedback.current
+    var ordered by remember(items) { mutableStateOf(items) }
+    val gridState = rememberLazyGridState()
+    val reorderState = rememberReorderableLazyGridState(gridState) { from, to ->
+        ordered = ordered.toMutableList().apply { add(to.index, removeAt(from.index)) }
+        haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+    }
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(3),
+        state = gridState,
+        contentPadding = PaddingValues(
+            start = 8.dp,
+            top = contentPadding.calculateTopPadding() + 8.dp,
+            end = 8.dp,
+            bottom = contentPadding.calculateBottomPadding() + 8.dp,
+        ),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        items(ordered, key = { it.imageId }) { item ->
+            ReorderableItem(reorderState, key = item.imageId) { dragging ->
+                val scale by animateFloatAsState(if (dragging) 1.06f else 1f, label = "dragScale")
+                Thumbnail(
+                    item = item,
+                    isCurrent = item.imageId == currentImageId,
+                    aspect = aspect,
+                    modifier = Modifier
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                        }
+                        .longPressDraggableHandle(
+                            onDragStarted = { haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
+                            onDragStopped = { onReorder(ordered.map { it.imageId }) },
+                        )
+                        .clickable { onClick(item) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Thumbnail(item: AlbumImageItem, isCurrent: Boolean, aspect: Float, modifier: Modifier) {
+    Box(
+        modifier
+            .aspectRatio(aspect)
+            .clip(RoundedCornerShape(6.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        CroppedImage(
+            mediaId = item.mediaId,
+            imageWidth = item.width,
+            imageHeight = item.height,
+            crop = item.crop,
+            screenAspect = aspect,
+            contentDescription = item.displayName,
+            alpha = if (item.missing) 0.3f else 1f,
+            modifier = Modifier.fillMaxSize(),
+        )
+        if (item.missing) {
+            Icon(
+                Icons.Filled.Warning,
+                contentDescription = stringResource(R.string.image_missing_title),
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.align(Alignment.Center).size(32.dp),
+            )
+        }
+        if (isCurrent) {
+            Box(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .padding(6.dp)
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Filled.PlayArrow,
+                    contentDescription = stringResource(R.string.image_current),
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SortSheet(onSelect: (SortCriterion, Boolean) -> Unit, onDismiss: () -> Unit) {
+    val options = listOf(
+        Triple(SortCriterion.NAME, true, R.string.sort_name_asc),
+        Triple(SortCriterion.NAME, false, R.string.sort_name_desc),
+        Triple(SortCriterion.DATE_TAKEN, true, R.string.sort_taken_asc),
+        Triple(SortCriterion.DATE_TAKEN, false, R.string.sort_taken_desc),
+        Triple(SortCriterion.DATE_ADDED, true, R.string.sort_added_asc),
+        Triple(SortCriterion.DATE_ADDED, false, R.string.sort_added_desc),
+    )
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Text(
+            stringResource(R.string.album_sort),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+        )
+        options.forEach { (criterion, ascending, label) ->
+            ListItem(
+                modifier = Modifier.clickable {
+                    onSelect(criterion, ascending)
+                    onDismiss()
+                },
+            ) { Text(stringResource(label)) }
+        }
+        Box(Modifier.padding(bottom = 24.dp))
+    }
+}
+
+@Composable
+private fun PermissionDialog(partial: Boolean, onOpenSettings: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(stringResource(if (partial) R.string.permission_partial_title else R.string.permission_denied_title))
+        },
+        text = {
+            Text(stringResource(if (partial) R.string.permission_partial_message else R.string.permission_denied_message))
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                onOpenSettings()
+                onDismiss()
+            }) { Text(stringResource(R.string.open_settings)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** 스낵바 문구. 컴포지션 밖(이벤트 수집)에서 쓰려고 미리 읽어 둔다. */
+private class DetailMessages(
+    private val addedFormat: String,
+    private val skippedFormat: String,
+    private val failedFormat: String,
+    val sorted: String,
+    val undo: String,
+) {
+    fun imported(event: AlbumDetailEvent.Imported): String = buildList {
+        add(addedFormat.format(event.added))
+        if (event.skipped > 0) add(skippedFormat.format(event.skipped))
+        if (event.failed > 0) add(failedFormat.format(event.failed))
+    }.joinToString(", ")
+
+    companion object {
+        @Composable
+        fun load() = DetailMessages(
+            addedFormat = stringResource(R.string.import_added),
+            skippedFormat = stringResource(R.string.import_skipped),
+            failedFormat = stringResource(R.string.import_failed),
+            sorted = stringResource(R.string.sort_done),
+            undo = stringResource(R.string.undo),
+        )
+    }
+}

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  앱 아이콘(전경). 사진 픽토그램의 오른쪽 아래를 원형으로 비우고, 그 자리에 회전 화살표(🔄) 배지를 둔다.
+  모양은 Material Icons의 image / autorenew(Apache 2.0)를 바탕으로 했다.
+  어댑티브 아이콘 안전 영역(지름 66dp 원) 안에 들어가도록 배치했다.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 사진: 배지 자리(중심 67,67 / 반지름 13.5)를 잘라낸다 -->
+    <group>
+        <clip-path android:pathData="M0,0H108V108H0Z M67,53.5A13.5,13.5 0,1 0,67 80.5A13.5,13.5 0,1 0,67 53.5Z" />
+        <group
+            android:scaleX="2"
+            android:scaleY="2"
+            android:translateX="26"
+            android:translateY="26">
+            <path
+                android:fillColor="#FFFFFF"
+                android:pathData="M21,19V5c0,-1.1 -0.9,-2 -2,-2H5c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2zM8.5,13.5l2.5,3.01L14.5,12l4.5,6H5l3.5,-4.5z" />
+        </group>
+    </group>
+
+    <!-- 회전 배지 -->
+    <path
+        android:fillColor="#FFC107"
+        android:pathData="M67,56A11,11 0,1 0,67 78A11,11 0,1 0,67 56Z" />
+    <group
+        android:scaleX="0.75"
+        android:scaleY="0.75"
+        android:translateX="58"
+        android:translateY="58">
+        <path
+            android:fillColor="#1F3A5F"
+            android:pathData="M12,6v3l4,-4 -4,-4v3c-4.42,0 -8,3.58 -8,8 0,1.57 0.46,3.03 1.24,4.26L6.7,14.8c-0.45,-0.83 -0.7,-1.79 -0.7,-2.8 0,-3.31 2.69,-6 6,-6zM18.76,7.74L17.3,9.2c0.44,0.84 0.7,1.79 0.7,2.8 0,3.31 -2.69,6 -6,6v-3l-4,4 4,4v-3c4.42,0 8,-3.58 8,-8 0,-1.57 -0.46,-3.03 -1.24,-4.26z" />
+    </group>
+</vector>
