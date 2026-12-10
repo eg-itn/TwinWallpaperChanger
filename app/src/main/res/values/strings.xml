@@ -32,6 +32,23 @@
     <string name="album_name_hint">앨범 이름</string>
     <string name="album_image_count">%1$d장</string>
     <string name="album_active_badge">표시 중</string>
+    <string name="album_select">선택</string>
+    <string name="selection_count">%1$d장 선택</string>
+    <string name="selection_close">선택 끝내기</string>
+    <string name="select_all">전체 선택</string>
+    <string name="deselect_all">전체 해제</string>
+    <string name="image_selected">선택됨</string>
+    <string name="send_to_album">보내기</string>
+    <string name="send_sheet_title">보낼 앨범</string>
+    <string name="send_section_outer">외부 화면</string>
+    <string name="send_section_inner">내부 화면</string>
+    <string name="send_confirm_title">사진 보내기</string>
+    <string name="send_confirm_message">\'%1$s\' 앨범으로 사진 %2$d장을 보낼까요?</string>
+    <string name="send_result_added">\'%1$s\'에 %2$d장 보냈습니다</string>
+    <string name="send_result_all_exist">모두 이미 \'%1$s\'에 있습니다</string>
+    <string name="send_result_none">보낼 수 있는 사진이 없습니다</string>
+    <string name="send_result_duplicates">%1$d장은 이미 있음</string>
+    <string name="send_result_missing">%1$d장은 원본 없음</string>
     <string name="album_start">시작</string>
     <string name="album_next_image">다음 사진</string>
     <string name="album_delete_title">\'%1$s\' 앨범을 삭제할까요?</string>
@@ -67,6 +84,8 @@
 
     <!-- 표시 범위 편집 (plan.md §6.5) -->
     <string name="crop_reset">리셋</string>
+    <string name="crop_guide_thirds">가이드: 3×3. 누르면 정중앙으로 바꿉니다</string>
+    <string name="crop_guide_center">가이드: 정중앙. 누르면 3×3으로 바꿉니다</string>
     <string name="crop_area_description">표시 범위 편집 영역. 두 손가락으로 확대·축소하고, 끌어서 이동합니다</string>
     <string name="crop_discard_message">변경 사항을 버릴까요?</string>
     <string name="crop_discard">버리기</string>
@@ -75,7 +94,9 @@
     <string name="settings_section_interval">전환 주기</string>
     <string name="settings_interval_outer">외부 화면</string>
     <string name="settings_interval_inner">내부 화면</string>
-    <string name="settings_interval_hint">지금 켜져 있는 화면의 시간만, 화면이 켜져 있는 동안(잠금화면 포함) 흐릅니다. 다른 앱을 쓰는 중에 주기가 되면 홈 화면으로 돌아올 때 바뀝니다.</string>
+    <string name="settings_pause_while_screen_off">화면이 꺼져 있을 때 타이머 정지</string>
+    <string name="settings_pause_while_screen_off_summary">쓰지 않는 쪽 화면도 꺼진 것으로 봅니다. 끄면 꺼진 동안에도 시간이 흐르고, 주기가 되면 멈췄다가 화면이 보일 때 한 장만 바뀝니다</string>
+    <string name="settings_interval_hint">다른 앱을 쓰는 중에 주기가 되면 홈 화면으로 돌아올 때 바뀝니다.</string>
     <string name="settings_interval_off">0이면 주기 전환을 끕니다</string>
     <string name="settings_interval_error_number">숫자만 입력하세요</string>
     <string name="settings_interval_error_range">10초 ~ 365일 사이로 입력하세요(0은 끄기)</string>
@@ -108,11 +129,11 @@
 
     <!-- 도움말 (plan.md §6.7) -->
     <string name="help_apply_title">배경 적용하기</string>
-    <string name="help_apply_body">• 외부 화면과 내부 화면의 배경은 따로 저장됩니다. 기기를 접은 상태에서 한 번, 편 상태에서 한 번 \"적용하기\"를 눌러 주세요.\n• 적용 화면에서는 \"홈 화면 및 잠금화면\"을 고르세요. \"홈 화면\"만 고르면 잠금화면에는 다른 배경이 나옵니다.\n• 앱을 강제 종료하면 시스템이 배경을 기본값으로 되돌립니다. 그때는 다시 적용해 주세요.</string>
+    <string name="help_apply_body">• 외부 화면과 내부 화면의 배경은 따로 저장됩니다. 기기를 접은 상태에서 한 번, 편 상태에서 한 번 \"적용하기\"를 눌러 주세요.\n• 배경이 적용되지 않은 화면에서 앨범을 \"시작\"하거나 \"배경으로 설정\"하면 적용 화면이 바로 열립니다.\n• 적용 화면에서는 \"홈 화면 및 잠금화면\"을 고르세요. \"홈 화면\"만 고르면 잠금화면에는 다른 배경이 나옵니다.\n• 앱을 강제 종료하면 시스템이 배경을 기본값으로 되돌립니다. 그때는 다시 적용해 주세요.</string>
     <string name="help_album_title">앨범</string>
-    <string name="help_album_body">• 외부 앨범과 내부 앨범은 따로 관리합니다. 각 화면에 표시할 앨범을 \"시작\"으로 고릅니다.\n• 사진을 탭하면 뷰어가 열리고, \"크롭\"으로 화면에 보일 범위를 정할 수 있습니다.\n• 같은 사진의 표시 범위는 같은 화면 종류의 앨범끼리 공유됩니다.</string>
+    <string name="help_album_body">• 외부 앨범과 내부 앨범은 따로 관리합니다. 각 화면에 표시할 앨범을 \"시작\"으로 고릅니다.\n• 앨범 카드를 길게 눌러 끌면 순서를 바꿀 수 있습니다.\n• 사진을 탭하면 뷰어가 열리고, \"크롭\"으로 화면에 보일 범위를 정할 수 있습니다.\n• 같은 사진의 표시 범위는 같은 화면 종류의 앨범끼리 공유됩니다.\n• 앨범의 \"선택\"이나 뷰어의 \"보내기\"로 다른 앨범(외부↔내부 포함)에 사진을 복사할 수 있습니다.</string>
     <string name="help_interval_title">전환 주기</string>
-    <string name="help_interval_body">• 지금 켜져 있는 화면의 시간만, 화면이 켜져 있는 동안(잠금화면 포함) 흐릅니다. 펼쳐서 쓰는 동안 외부 화면의 시간은 멈춥니다.\n• 다른 앱을 쓰는 중에 주기가 되면, 홈 화면으로 돌아올 때 바뀝니다.</string>
+    <string name="help_interval_body">• 화면이 꺼져 있어도 시간이 흐릅니다. 접거나 펴서 쓰지 않는 쪽 화면도 꺼진 화면으로 봅니다.\n• 꺼진 화면에서 주기가 되면 거기서 멈췄다가, 그 화면이 보일 때 한 장만 바뀝니다.\n• 설정의 \"화면이 꺼져 있을 때 타이머 정지\"를 켜면 꺼져 있는 동안(쓰지 않는 쪽 화면 포함) 시간이 멈춥니다.\n• 다른 앱을 쓰는 중에 주기가 되면, 홈 화면으로 돌아올 때 바뀝니다.</string>
     <string name="help_gesture_title">홈 화면 제스처</string>
     <string name="help_gesture_body">• 홈 화면의 빈 곳을 두 번 또는 세 번 탭해서 다음·이전 사진으로 넘길 수 있습니다. 동작은 설정에서 지정합니다.\n• 홈 앱이 빈 곳 탭을 알려 주는 경우, 아이콘이나 위젯 위 탭에는 반응하지 않습니다.\n• One UI의 \"두 번 눌러 화면 끄기\"(설정 &gt; 유용한 기능 &gt; 모션 및 제스처)나 홈 앱의 두 번 탭 기능이 켜져 있으면 더블탭과 겹칩니다. 끄거나 트리플탭을 쓰세요.</string>
     <string name="help_photo_title">사진 권한</string>

@@ -9,6 +9,7 @@ import android.hardware.display.DisplayManager
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.VibratorManager
+import android.util.Log
 import android.view.Display
 import com.digino.twinwallpaperchanger.AppContainer
 import com.digino.twinwallpaperchanger.data.prefs.AppSettings
@@ -57,6 +58,7 @@ class WallpaperController(
     private val engines = HashMap<Any, EngineState>()
     private val surfaceSizes = EnumMap<Screen, Pair<Int, Int>>(Screen::class.java)
     private val nextSpecs = EnumMap<Screen, DisplaySpec>(Screen::class.java)
+    private val predecodeJobs = EnumMap<Screen, Job>(Screen::class.java)
     private val appliedMarked = HashSet<Screen>()
     private val skipping = HashSet<Long>()
 
@@ -79,11 +81,19 @@ class WallpaperController(
         intervals = container.settings.settings
             .map { mapOf(Screen.OUTER to it.outerInterval, Screen.INNER to it.innerInterval) }
             .distinctUntilChanged(),
+        pauseWhileScreenOff = container.settings.settings.map { it.pauseWhileScreenOff }.distinctUntilChanged(),
         now = SystemClock::elapsedRealtime,
-        switchImage = { container.playback.next(it) },
-        onPendingMarked = ::predecodeNext,
+        switchImage = { screen ->
+            Log.i(TAG, "switch screen=$screen (timer)")
+            container.playback.next(screen)
+        },
+        onPendingMarked = ::onPendingMarked,
         isWallpaperVisible = ::isScreenVisible,
     )
+
+    /** 마지막으로 판별한 지금 쓰는 쪽 화면과 기기 화면 켜짐 여부. 화면이 꺼진 것으로 바뀌는 순간을 알아내는 데 쓴다. */
+    private var activeScreen: Screen? = null
+    private var interactive: Boolean? = null
 
     init {
         refreshHomePackage()
@@ -100,6 +110,18 @@ class WallpaperController(
                 }
             }
         }
+        // 크롭을 고치면 미리 디코드해 둔 다음 이미지가 옛 크롭으로 남는다. 보이는 순간 그것을 그리면 크롭이 반영되지 않은 것처럼 보이고,
+        // 앨범에 이미지가 한 장뿐이면(다음 = 현재) 넘겨도 이미지가 그대로라 옛 크롭이 계속 남는다. 새 크롭으로 다시 미리 디코드한다.
+        scope.launch {
+            wallpaperDao.observeCropChanges().drop(1).collect {
+                val screens = nextSpecs.keys + predecodeJobs.filterValues { it.isActive }.keys
+                for (screen in screens) {
+                    predecodeJobs.remove(screen)?.cancel()
+                    nextSpecs.remove(screen)
+                    predecodeNext(screen)
+                }
+            }
+        }
     }
 
     fun specFlow(screen: Screen): StateFlow<DisplaySpec?> = specs.getValue(screen)
@@ -111,11 +133,39 @@ class WallpaperController(
     }
 
     fun onConfigurationChanged() {
-        runner.setActiveScreen(currentScreen())
+        val previous = activeScreen
+        val screen = currentScreen()
+        activeScreen = screen
+        runner.setActiveScreen(screen)
+        // 접거나 펴서 쓰지 않게 된 쪽 화면은 꺼진 화면이 된다(plan-1.1.0.md §1.3).
+        if (previous != null && previous != screen) onScreenTurnedOff(previous)
         refreshHomePackage()
     }
 
-    fun setInteractive(interactive: Boolean) = runner.setInteractive(interactive)
+    fun setInteractive(value: Boolean) {
+        val previous = interactive
+        interactive = value
+        runner.setInteractive(value)
+        // 기기 화면이 꺼지면 지금 쓰던 쪽 화면도 꺼진 화면이 된다(plan-1.1.0.md §1.3).
+        if (previous != false && !value) activeScreen?.let(::onScreenTurnedOff)
+    }
+
+    /**
+     * 화면이 꺼진 것으로 바뀌었다. 그 화면의 타이머가 계속 돌면(타이머 정지 끔) 꺼진 동안 주기가 될 수 있으므로,
+     * 다시 보일 때 첫 프레임부터 그리도록 다음 이미지를 미리 디코드한다. 캐시에 있으면 디코드하지 않는다.
+     */
+    private fun onScreenTurnedOff(screen: Screen) {
+        if (runner.isRunning(screen)) predecodeNext(screen)
+    }
+
+    private fun onPendingMarked(screen: Screen) {
+        Log.i(
+            TAG,
+            "pending screen=$screen elapsed=${runner.elapsed(screen)} " +
+                "deviceOn=${interactive == true} active=$activeScreen visible=${isScreenVisible(screen)}",
+        )
+        predecodeNext(screen)
+    }
 
     fun register(engine: Any, screen: Screen, preview: Boolean) {
         engines[engine] = EngineState(screen, preview)
@@ -152,6 +202,8 @@ class WallpaperController(
             if (!state.preview && settings.value.advanceOnHomeVisible) predecodeNext(state.screen)
             return
         }
+        // 절전으로 늦어진 주기 도달을 디바운스 전에 전환 대기로 반영한다(plan-1.1.0.md §1.3).
+        if (!state.preview) runner.refresh()
         state.debounce = scope.launch {
             delay(VISIBILITY_DEBOUNCE_MS)
             state.stableVisible = true
@@ -197,6 +249,8 @@ class WallpaperController(
      * 전환 대기 중이거나, 홈 화면 표시 시 넘기기가 켜져 있고 잠금이 풀려 있을 때다.
      */
     fun upcomingPreview(screen: Screen, width: Int, height: Int): Bitmap? {
+        // 꺼진 동안 주기가 지났으면 여기서 전환 대기가 된다(plan-1.1.0.md §1.3).
+        runner.refresh()
         val now = SystemClock.elapsedRealtime()
         val expectSwitch = runner.isPending(screen) ||
             (settings.value.advanceOnHomeVisible && isHomeShown() && gate.allowsAuto(screen, now))
@@ -278,8 +332,10 @@ class WallpaperController(
         }
     }
 
+    /** 같은 화면의 미리 디코드가 진행 중이면 새로 시작하지 않는다(같은 이미지를 두 번 디코드하지 않도록). */
     private fun predecodeNext(screen: Screen) {
-        scope.launch {
+        if (predecodeJobs[screen]?.isActive == true) return
+        predecodeJobs[screen] = scope.launch {
             val active = wallpaperDao.activeAlbum(screen) ?: return@launch
             val playlist = db.albumImageDao().playlist(active.albumId).map { PlaylistItem(it.imageId, it.missing) }
             val nextId = PlaybackRules.step(playlist, active.currentImageId, 1) ?: return@launch
@@ -292,5 +348,6 @@ class WallpaperController(
 
     private companion object {
         const val VISIBILITY_DEBOUNCE_MS = 200L
+        const val TAG = "AutoWallpaper"
     }
 }

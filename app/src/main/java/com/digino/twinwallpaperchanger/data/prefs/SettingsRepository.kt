@@ -26,6 +26,11 @@ data class AppSettings(
     val tripleTapAction: GestureAction = GestureAction.PREVIOUS_IMAGE,
     val advanceOnHomeVisible: Boolean = false,
     val advanceOnUnlock: Boolean = false,
+    /**
+     * "화면이 꺼져 있을 때 타이머 정지"(plan-1.1.0.md §1.4). 켜면 1.0.0처럼 지금 쓰는 쪽 화면의 타이머만,
+     * 기기 화면이 켜져 있는 동안만 돈다. 끄면(기본) 꺼진 화면(쓰지 않는 쪽 포함)의 타이머도 돌다가 주기에서 멈춘다.
+     */
+    val pauseWhileScreenOff: Boolean = false,
     val outerScreenSize: ScreenSize? = null,
     val innerScreenSize: ScreenSize? = null,
     val appliedOuter: Boolean = false,
@@ -73,6 +78,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setAdvanceOnUnlock(enabled: Boolean) = dataStore.edit { it[Keys.ADVANCE_ON_UNLOCK] = enabled }
 
+    suspend fun setPauseWhileScreenOff(enabled: Boolean) = dataStore.edit { it[Keys.PAUSE_WHILE_SCREEN_OFF] = enabled }
+
     suspend fun setScreenSize(screen: Screen, size: ScreenSize) = dataStore.edit {
         it[Keys.screenWidth(screen)] = size.width
         it[Keys.screenHeight(screen)] = size.height
@@ -93,6 +100,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             tripleTapAction = enumOrNull<GestureAction>(this[Keys.TRIPLE_TAP]) ?: defaults.tripleTapAction,
             advanceOnHomeVisible = this[Keys.ADVANCE_ON_HOME] ?: defaults.advanceOnHomeVisible,
             advanceOnUnlock = this[Keys.ADVANCE_ON_UNLOCK] ?: defaults.advanceOnUnlock,
+            pauseWhileScreenOff = this[Keys.PAUSE_WHILE_SCREEN_OFF] ?: defaults.pauseWhileScreenOff,
             outerScreenSize = screenSize(Screen.OUTER),
             innerScreenSize = screenSize(Screen.INNER),
             appliedOuter = this[Keys.applied(Screen.OUTER)] ?: false,
@@ -121,6 +129,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val TRIPLE_TAP = stringPreferencesKey("tripleTapAction")
         val ADVANCE_ON_HOME = booleanPreferencesKey("advanceOnHomeVisible")
         val ADVANCE_ON_UNLOCK = booleanPreferencesKey("advanceOnUnlock")
+        val PAUSE_WHILE_SCREEN_OFF = booleanPreferencesKey("pauseWhileScreenOff")
         val COMMAND_TAP_LAUNCHER = stringPreferencesKey("commandTapLauncher")
 
         fun intervalValue(screen: Screen) = intPreferencesKey("${prefix(screen)}IntervalValue")

@@ -6,6 +6,15 @@ enum class Screen { OUTER, INNER }
 /** 홈 화면 제스처에 할당하는 동작(plan.md §6.6). */
 enum class GestureAction { NONE, NEXT_IMAGE, PREVIOUS_IMAGE }
 
+/** 크롭 편집 가이드(plan-1.1.0.md §2). 크롭 박스를 [divisions]×[divisions]로 나눈다. */
+enum class CropGuide(val divisions: Int) {
+    /** 3등분. */
+    THIRDS(3),
+
+    /** 정중앙 십자. */
+    CENTER(2),
+}
+
 /** 앨범 정렬 기준(plan.md §6.3). */
 enum class SortCriterion { NAME, DATE_TAKEN, DATE_ADDED }
 

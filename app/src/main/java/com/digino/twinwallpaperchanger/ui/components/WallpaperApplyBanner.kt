@@ -1,5 +1,6 @@
 package com.digino.twinwallpaperchanger.ui.components
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,8 +31,10 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.digino.twinwallpaperchanger.R
 import com.digino.twinwallpaperchanger.appContainer
+import com.digino.twinwallpaperchanger.domain.ApplyAction
 import com.digino.twinwallpaperchanger.domain.model.Screen
 import com.digino.twinwallpaperchanger.wallpaper.WallpaperStatus
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -95,13 +98,48 @@ fun WallpaperApplyBanner(modifier: Modifier = Modifier) {
         }
     }
 
-    moveTo?.let { target ->
-        AlertDialog(
-            onDismissRequest = { moveTo = null },
-            text = {
-                Text(stringResource(if (target == Screen.OUTER) R.string.banner_fold_to_apply else R.string.banner_unfold_to_apply))
-            },
-            confirmButton = { TextButton(onClick = { moveTo = null }) { Text(stringResource(R.string.ok)) } },
-        )
+    moveTo?.let { target -> FoldToApplyDialog(target) { moveTo = null } }
+}
+
+/** [target] 화면의 배경은 그 화면에서 적용해야 한다는 접기/펴기 안내. */
+@Composable
+fun FoldToApplyDialog(target: Screen, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        text = {
+            Text(stringResource(if (target == Screen.OUTER) R.string.banner_fold_to_apply else R.string.banner_unfold_to_apply))
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
+    )
+}
+
+/**
+ * 시작·배경으로 설정 뒤 배경이 적용되지 않았으면 적용 화면을 바로 열거나 접기/펴기를 안내한다(plan-1.1.0.md §5).
+ * 라이브 배경은 앱이 직접 적용할 수 없어서 시스템 적용 화면까지만 연다.
+ */
+class ApplyAfterPlay internal constructor(private val context: android.content.Context) {
+    internal var askFor by mutableStateOf<Screen?>(null)
+
+    suspend fun handle(target: Screen): ApplyAction {
+        val settings = context.appContainer.settings.settings.first()
+        val action = WallpaperStatus.applyActionAfterPlay(context, target, settings)
+        when (action) {
+            ApplyAction.NONE -> Unit
+            ApplyAction.OPEN_APPLY_SCREEN -> {
+                Toast.makeText(context, R.string.banner_choose_home_and_lock, Toast.LENGTH_LONG).show()
+                WallpaperStatus.openApplyScreen(context)
+            }
+            ApplyAction.ASK_FOLD -> askFor = Screen.OUTER
+            ApplyAction.ASK_UNFOLD -> askFor = Screen.INNER
+        }
+        return action
     }
+}
+
+@Composable
+fun rememberApplyAfterPlay(): ApplyAfterPlay {
+    val context = LocalContext.current
+    val state = remember(context) { ApplyAfterPlay(context) }
+    state.askFor?.let { target -> FoldToApplyDialog(target) { state.askFor = null } }
+    return state
 }

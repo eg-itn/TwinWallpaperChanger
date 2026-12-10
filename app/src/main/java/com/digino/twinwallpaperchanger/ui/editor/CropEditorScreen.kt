@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Grid3x3
+import androidx.compose.material.icons.filled.Window
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -67,6 +69,7 @@ import com.digino.twinwallpaperchanger.data.db.AlbumImageItem
 import com.digino.twinwallpaperchanger.data.display.DisplaySizes
 import com.digino.twinwallpaperchanger.data.media.MediaStoreSource
 import com.digino.twinwallpaperchanger.domain.CropMath
+import com.digino.twinwallpaperchanger.domain.model.CropGuide
 import com.digino.twinwallpaperchanger.domain.model.CropRect
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -104,11 +107,18 @@ private val CropRectSaver = listSaver<CropRect, Float>(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CropEditorContent(item: AlbumImageItem, aspect: Float, onBack: () -> Unit, onSave: (CropRect) -> Unit) {
+private fun CropEditorContent(
+    item: AlbumImageItem,
+    aspect: Float,
+    onBack: () -> Unit,
+    onSave: (CropRect) -> Unit,
+) {
     val context = LocalContext.current
     val initial = remember(item) { CropMath.resolve(item.crop, item.width, item.height, aspect) }
     var crop by rememberSaveable(item.imageId, stateSaver = CropRectSaver) { mutableStateOf(initial) }
     var confirmDiscard by remember { mutableStateOf(false) }
+    // 가이드는 편집 화면을 열 때마다 3×3으로 시작한다(저장하지 않음, plan-1.1.0.md §2).
+    var guide by rememberSaveable { mutableStateOf(CropGuide.THIRDS) }
     val changed = !CropMath.isSame(crop, initial)
     val tryExit = { if (changed) confirmDiscard = true else onBack() }
     BackHandler(enabled = changed) { confirmDiscard = true }
@@ -132,10 +142,22 @@ private fun CropEditorContent(item: AlbumImageItem, aspect: Float, onBack: () ->
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
+                actions = {
+                    // 가이드 전환(plan-1.1.0.md §2). 아이콘은 지금 가이드 모양이다.
+                    IconButton(onClick = { guide = if (guide == CropGuide.THIRDS) CropGuide.CENTER else CropGuide.THIRDS }) {
+                        Icon(
+                            if (guide == CropGuide.THIRDS) Icons.Filled.Grid3x3 else Icons.Filled.Window,
+                            contentDescription = stringResource(
+                                if (guide == CropGuide.THIRDS) R.string.crop_guide_thirds else R.string.crop_guide_center,
+                            ),
+                        )
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Black,
                     titleContentColor = Color.White,
                     navigationIconContentColor = Color.White,
+                    actionIconContentColor = Color.White,
                 ),
             )
         },
@@ -166,6 +188,7 @@ private fun CropEditorContent(item: AlbumImageItem, aspect: Float, onBack: () ->
                     imageHeight = item.height,
                     crop = crop,
                     aspect = aspect,
+                    guide = guide,
                     onCropChange = { crop = it },
                 )
             }
@@ -198,10 +221,12 @@ private fun CropCanvas(
     imageHeight: Int,
     crop: CropRect,
     aspect: Float,
+    guide: CropGuide,
     onCropChange: (CropRect) -> Unit,
 ) {
     val margin = with(LocalDensity.current) { 24.dp.toPx() }
     val borderWidth = with(LocalDensity.current) { 2.dp.toPx() }
+    val guideWidth = with(LocalDensity.current) { 1.dp.toPx() }
     val currentCrop by rememberUpdatedState(crop)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val density = LocalDensity.current
@@ -247,6 +272,15 @@ private fun CropCanvas(
             drawRect(scrim, Offset(0f, boxTop + boxHeight), Size(size.width, size.height - boxTop - boxHeight))
             drawRect(scrim, Offset(0f, boxTop), Size(boxLeft, boxHeight))
             drawRect(scrim, Offset(boxLeft + boxWidth, boxTop), Size(size.width - boxLeft - boxWidth, boxHeight))
+            // 가이드(plan-1.1.0.md §2): 밝은 사진에서도 보이도록 검은 선을 먼저 넓게 깔고 흰 선을 얹는다. 테두리보다 약하게.
+            for (i in 1 until guide.divisions) {
+                val x = boxLeft + boxWidth * i / guide.divisions
+                val y = boxTop + boxHeight * i / guide.divisions
+                for ((color, width) in listOf(Color.Black.copy(alpha = 0.25f) to guideWidth * 2, Color.White.copy(alpha = 0.5f) to guideWidth)) {
+                    drawLine(color, Offset(x, boxTop), Offset(x, boxTop + boxHeight), strokeWidth = width)
+                    drawLine(color, Offset(boxLeft, y), Offset(boxLeft + boxWidth, y), strokeWidth = width)
+                }
+            }
             drawRect(Color.White, Offset(boxLeft, boxTop), Size(boxWidth, boxHeight), style = Stroke(borderWidth))
         }
     }

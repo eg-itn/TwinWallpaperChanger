@@ -1,5 +1,6 @@
 package com.digino.twinwallpaperchanger.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -26,6 +27,9 @@ data class AlbumEntity(
     val createdAt: Long,
     /** 이 앨범에서 현재(또는 마지막으로) 표시한 이미지. 앨범을 바꿨다 돌아오면 여기서 이어서 재생한다. */
     val currentImageId: Long? = null,
+    /** 앨범 탭에서의 순서. 화면 종류 안에서 0부터 빈칸 없이(plan-1.1.0.md §4.2). */
+    @ColumnInfo(defaultValue = "0")
+    val position: Int = 0,
 )
 
 @Entity(

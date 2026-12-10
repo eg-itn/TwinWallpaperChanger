@@ -8,6 +8,9 @@ import android.content.Intent
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.view.Display
+import com.digino.twinwallpaperchanger.data.prefs.AppSettings
+import com.digino.twinwallpaperchanger.domain.ApplyAction
+import com.digino.twinwallpaperchanger.domain.ApplyRules
 import com.digino.twinwallpaperchanger.domain.ScreenClassifier
 import com.digino.twinwallpaperchanger.domain.model.Screen
 
@@ -25,6 +28,16 @@ object WallpaperStatus {
         val manager = WallpaperManager.getInstance(context)
         val info = if (Build.VERSION.SDK_INT >= 34) manager.getWallpaperInfo(WallpaperManager.FLAG_SYSTEM) else manager.wallpaperInfo
         return info?.packageName == context.packageName
+    }
+
+    /**
+     * [target] 화면 종류의 앨범을 시작하거나 배경으로 설정한 뒤 할 일(plan-1.1.0.md §5).
+     * 배너와 같은 기준: 지금 켜진 화면은 시스템 값, 반대쪽 화면은 엔진이 기록해 둔 값.
+     */
+    fun applyActionAfterPlay(context: Context, target: Screen, settings: AppSettings): ApplyAction {
+        val current = currentScreen(context)
+        val appliedOnCurrent = current != null && isAppliedOnCurrentScreen(context)
+        return ApplyRules.afterPlay(target, current, appliedOnCurrent, settings.applied(target))
     }
 
     /** 시스템 적용 화면을 연다. 지금 켜진 화면에만 적용된다. */

@@ -59,6 +59,10 @@ interface WallpaperDao {
     )
     suspend fun spec(imageId: Long, screen: Screen): DisplaySpecRow?
 
+    /** 크롭 테이블이 바뀔 때마다 내보낸다. 값은 쓰지 않는다(미리 디코드한 다음 이미지를 새 크롭으로 다시 만들 때 쓴다). */
+    @Query("SELECT COUNT(*) FROM image_crops")
+    fun observeCropChanges(): Flow<Int>
+
     @Query(
         """
         SELECT a.id AS albumId, a.currentImageId

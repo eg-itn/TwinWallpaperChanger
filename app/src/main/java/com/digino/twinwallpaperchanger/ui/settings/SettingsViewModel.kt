@@ -33,4 +33,8 @@ class SettingsViewModel(private val repository: SettingsRepository) : ViewModel(
     fun setAdvanceOnUnlock(enabled: Boolean) {
         viewModelScope.launch { repository.setAdvanceOnUnlock(enabled) }
     }
+
+    fun setPauseWhileScreenOff(enabled: Boolean) {
+        viewModelScope.launch { repository.setPauseWhileScreenOff(enabled) }
+    }
 }

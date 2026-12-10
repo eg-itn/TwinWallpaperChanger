@@ -43,7 +43,7 @@ class AutoWallpaperService : WallpaperService() {
     private lateinit var controller: WallpaperController
     private lateinit var powerManager: PowerManager
 
-    // 화면 켜짐/꺼짐으로 타이머를 멈추고 돌리고(§1.5), 잠금 해제 트리거를 처리한다(§5.2).
+    // 화면 켜짐/꺼짐을 타이머에 알리고(§1.5, plan-1.1.0.md §1), 잠금 해제 트리거를 처리한다(§5.2).
     // 모두 보호된 시스템 브로드캐스트다. USER_PRESENT는 SystemUI가 보내므로 RECEIVER_EXPORTED가 필요하다(Phase 0).
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {

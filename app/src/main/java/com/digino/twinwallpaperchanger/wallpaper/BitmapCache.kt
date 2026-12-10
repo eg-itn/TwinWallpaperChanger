@@ -168,7 +168,10 @@ class BitmapCache(private val resolver: ContentResolver) {
     private companion object {
         const val TAG = "AutoWallpaper"
 
-        /** 화면 크기로 줄인 비트맵 기준: 외부 약 11MB, 내부 약 23MB. 화면별 현재 + 다음 한 장이 들어간다. */
-        const val MAX_CACHE_BYTES = 64 * 1024 * 1024
+        /**
+         * 화면 크기로 줄인 비트맵 기준: 외부 약 11MB, 내부 약 23MB. 두 화면의 현재 + 다음 한 장씩(약 67MB)이 들어간다.
+         * 1.1.0부터 쓰지 않는 쪽 화면의 타이머도 돌아서 그쪽 다음 이미지까지 미리 디코드한다(plan-1.1.0.md §7 R5).
+         */
+        const val MAX_CACHE_BYTES = 96 * 1024 * 1024
     }
 }

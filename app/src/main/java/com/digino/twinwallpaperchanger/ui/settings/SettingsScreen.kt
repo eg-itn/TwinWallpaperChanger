@@ -89,6 +89,14 @@ fun SettingsScreen(onHelp: () -> Unit) {
                     viewModel.setInterval(Screen.INNER, it)
                 }
             }
+            item {
+                SwitchRow(
+                    stringResource(R.string.settings_pause_while_screen_off),
+                    current.pauseWhileScreenOff,
+                    viewModel::setPauseWhileScreenOff,
+                    summary = stringResource(R.string.settings_pause_while_screen_off_summary),
+                )
+            }
             item { Hint(R.string.settings_interval_hint) }
 
             item { SectionHeader(R.string.settings_section_gesture) }
@@ -278,10 +286,11 @@ private fun <T> Dropdown(
     }
 }
 
-/** 행 전체가 하나의 스위치로 읽히고 눌린다. */
+/** 행 전체가 하나의 스위치로 읽히고 눌린다. [summary]가 있으면 제목 아래에 설명을 보여 준다. */
 @Composable
-private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit, summary: String? = null) {
     ListItem(
+        supportingContent = if (summary == null) null else { { Text(summary) } },
         trailingContent = { Switch(checked = checked, onCheckedChange = null) },
         modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
     ) { Text(label) }

@@ -3,11 +3,13 @@ package com.digino.twinwallpaperchanger.ui.albumdetail
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,8 +30,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AddToPhotos
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Deselect
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -72,9 +80,11 @@ import com.digino.twinwallpaperchanger.data.db.AlbumImageItem
 import com.digino.twinwallpaperchanger.data.display.DisplaySizes
 import com.digino.twinwallpaperchanger.data.media.MediaAccess
 import com.digino.twinwallpaperchanger.domain.model.SortCriterion
+import com.digino.twinwallpaperchanger.ui.components.AlbumPickerSheet
 import com.digino.twinwallpaperchanger.ui.components.CenteredMessage
 import com.digino.twinwallpaperchanger.ui.components.ConfirmDialog
 import com.digino.twinwallpaperchanger.ui.components.CroppedImage
+import com.digino.twinwallpaperchanger.ui.components.SendMessages
 import com.digino.twinwallpaperchanger.ui.components.TextInputDialog
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyGridState
@@ -91,19 +101,25 @@ fun AlbumDetailScreen(
     val context = LocalContext.current
     val container = context.appContainer
     val viewModel = viewModel(key = "album-$albumId") {
-        AlbumDetailViewModel(albumId, container.albums, container.importer) {
+        AlbumDetailViewModel(albumId, container.albums, container.importer, container.settings.settings) {
             container.mediaPermission.current() == MediaAccess.FULL
         }
     }
     val album by viewModel.album.collectAsStateWithLifecycle()
     val items by viewModel.items.collectAsStateWithLifecycle()
     val importing by viewModel.importing.collectAsStateWithLifecycle()
+    val selection by viewModel.selection.collectAsStateWithLifecycle()
+    val targetAlbums by viewModel.targetAlbums.collectAsStateWithLifecycle()
 
     val snackbar = remember { SnackbarHostState() }
     var renaming by remember { mutableStateOf(false) }
     var sorting by remember { mutableStateOf(false) }
     var permissionProblem by remember { mutableStateOf<MediaAccess?>(null) }
     var brokenImage by remember { mutableStateOf<AlbumImageItem?>(null) }
+    var sending by remember { mutableStateOf(false) }
+
+    // 선택 모드에서 뒤로 가기는 선택 모드만 끝낸다(plan-1.1.0.md §3.2).
+    BackHandler(enabled = selection != null) { viewModel.endSelection() }
 
     // 사진 추가: 권한 확인 → Photo Picker → 가져오기(plan.md §1.3)
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
@@ -134,6 +150,7 @@ fun AlbumDetailScreen(
     }
 
     val messages = DetailMessages.load()
+    val sendMessages = SendMessages.load()
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
@@ -142,6 +159,7 @@ fun AlbumDetailScreen(
                     val result = snackbar.showSnackbar(messages.sorted, actionLabel = messages.undo)
                     if (result == SnackbarResult.ActionPerformed) viewModel.undoSort(event.previousOrder)
                 }
+                is AlbumDetailEvent.Sent -> snackbar.showSnackbar(sendMessages.format(event.albumName, event.result))
             }
         }
     }
@@ -153,7 +171,16 @@ fun AlbumDetailScreen(
     Scaffold(
         topBar = {
             Column {
-                TopAppBar(
+                val selected = selection
+                if (selected != null) {
+                    SelectionTopBar(
+                        count = selected.size,
+                        allSelected = !items.isNullOrEmpty() && selected.size == items?.size,
+                        onClose = viewModel::endSelection,
+                        onToggleAll = viewModel::toggleSelectAll,
+                        onSend = { sending = true },
+                    )
+                } else TopAppBar(
                     title = {
                         Text(
                             album?.name.orEmpty(),
@@ -170,6 +197,9 @@ fun AlbumDetailScreen(
                     actions = {
                         IconButton(onClick = { renaming = true }) {
                             Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.album_rename))
+                        }
+                        IconButton(onClick = viewModel::startSelection, enabled = !items.isNullOrEmpty()) {
+                            Icon(Icons.Filled.Checklist, contentDescription = stringResource(R.string.album_select))
                         }
                         IconButton(onClick = { sorting = true }, enabled = !items.isNullOrEmpty()) {
                             Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = stringResource(R.string.album_sort))
@@ -193,14 +223,30 @@ fun AlbumDetailScreen(
                 currentImageId = album?.currentImageId,
                 aspect = screenAspect,
                 contentPadding = padding,
+                selection = selection,
                 onReorder = viewModel::reorder,
                 onClick = { item ->
-                    if (item.missing) brokenImage = item else onOpenImage(item.imageId)
+                    when {
+                        selection != null -> viewModel.toggleSelection(item.imageId)
+                        item.missing -> brokenImage = item
+                        else -> onOpenImage(item.imageId)
+                    }
                 },
             )
         }
     }
 
+    val sourceScreen = album?.screen
+    if (sending && sourceScreen != null) {
+        AlbumPickerSheet(
+            albums = targetAlbums,
+            sourceScreen = sourceScreen,
+            imageCount = selection?.size ?: 0,
+            onSend = viewModel::sendSelected,
+            onCreateAndSend = viewModel::sendSelectedToNewAlbum,
+            onDismiss = { sending = false },
+        )
+    }
     if (renaming) {
         TextInputDialog(
             title = stringResource(R.string.album_rename),
@@ -246,6 +292,7 @@ private fun ImageGrid(
     currentImageId: Long?,
     aspect: Float,
     contentPadding: PaddingValues,
+    selection: Set<Long>?,
     onReorder: (List<Long>) -> Unit,
     onClick: (AlbumImageItem) -> Unit,
 ) {
@@ -275,15 +322,23 @@ private fun ImageGrid(
                 Thumbnail(
                     item = item,
                     isCurrent = item.imageId == currentImageId,
+                    selected = selection?.contains(item.imageId),
                     aspect = aspect,
                     modifier = Modifier
                         .graphicsLayer {
                             scaleX = scale
                             scaleY = scale
                         }
-                        .longPressDraggableHandle(
-                            onDragStarted = { haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
-                            onDragStopped = { onReorder(ordered.map { it.imageId }) },
+                        // 선택 모드에서는 드래그 정렬을 끈다.
+                        .then(
+                            if (selection != null) {
+                                Modifier
+                            } else {
+                                Modifier.longPressDraggableHandle(
+                                    onDragStarted = { haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
+                                    onDragStopped = { onReorder(ordered.map { it.imageId }) },
+                                )
+                            },
                         )
                         .clickable { onClick(item) },
                 )
@@ -293,12 +348,15 @@ private fun ImageGrid(
 }
 
 @Composable
-private fun Thumbnail(item: AlbumImageItem, isCurrent: Boolean, aspect: Float, modifier: Modifier) {
+/** [selected]가 null이면 선택 모드가 아니다. */
+private fun Thumbnail(item: AlbumImageItem, isCurrent: Boolean, selected: Boolean?, aspect: Float, modifier: Modifier) {
+    val shape = RoundedCornerShape(6.dp)
     Box(
         modifier
             .aspectRatio(aspect)
-            .clip(RoundedCornerShape(6.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .then(if (selected == true) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, shape) else Modifier),
     ) {
         CroppedImage(
             mediaId = item.mediaId,
@@ -336,7 +394,52 @@ private fun Thumbnail(item: AlbumImageItem, isCurrent: Boolean, aspect: Float, m
                 )
             }
         }
+        if (selected == true) {
+            Icon(
+                Icons.Filled.CheckCircle,
+                contentDescription = stringResource(R.string.image_selected),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.onPrimary),
+            )
+        }
     }
+}
+
+/** 선택 모드 상단바(plan-1.1.0.md §3.2): 닫기, "N장 선택", 전체 선택/해제, 보내기. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SelectionTopBar(
+    count: Int,
+    allSelected: Boolean,
+    onClose: () -> Unit,
+    onToggleAll: () -> Unit,
+    onSend: () -> Unit,
+) {
+    TopAppBar(
+        title = { Text(stringResource(R.string.selection_count, count)) },
+        navigationIcon = {
+            IconButton(onClick = onClose) {
+                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.selection_close))
+            }
+        },
+        actions = {
+            IconButton(onClick = onToggleAll) {
+                if (allSelected) {
+                    Icon(Icons.Filled.Deselect, contentDescription = stringResource(R.string.deselect_all))
+                } else {
+                    Icon(Icons.Filled.SelectAll, contentDescription = stringResource(R.string.select_all))
+                }
+            }
+            IconButton(onClick = onSend, enabled = count > 0) {
+                Icon(Icons.Filled.AddToPhotos, contentDescription = stringResource(R.string.send_to_album))
+            }
+        },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

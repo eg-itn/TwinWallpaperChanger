@@ -22,6 +22,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.AddToPhotos
 import androidx.compose.material.icons.filled.Crop
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
@@ -57,8 +58,12 @@ import com.digino.twinwallpaperchanger.appContainer
 import com.digino.twinwallpaperchanger.data.db.AlbumImageItem
 import com.digino.twinwallpaperchanger.data.display.DisplaySizes
 import com.digino.twinwallpaperchanger.data.media.MediaStoreSource
+import com.digino.twinwallpaperchanger.domain.ApplyAction
+import com.digino.twinwallpaperchanger.ui.components.AlbumPickerSheet
 import com.digino.twinwallpaperchanger.ui.components.ConfirmDialog
 import com.digino.twinwallpaperchanger.ui.components.CroppedImage
+import com.digino.twinwallpaperchanger.ui.components.SendMessages
+import com.digino.twinwallpaperchanger.ui.components.rememberApplyAfterPlay
 
 /** 이미지 뷰어(plan.md §6.4, ui2.jpg). */
 @Composable
@@ -66,14 +71,25 @@ fun ImageViewerScreen(albumId: Long, imageId: Long, onBack: () -> Unit, onEditCr
     val context = LocalContext.current
     val container = context.appContainer
     val viewModel = viewModel(key = "viewer-$albumId") {
-        ImageViewerViewModel(albumId, container.albums, container.playback)
+        ImageViewerViewModel(albumId, container.albums, container.playback, container.settings.settings)
     }
     val album by viewModel.album.collectAsStateWithLifecycle()
     val items by viewModel.items.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val setMessage = stringResource(R.string.viewer_set_done)
+    val applyAfterPlay = rememberApplyAfterPlay()
     LaunchedEffect(viewModel) {
-        viewModel.wallpaperSet.collect { snackbar.showSnackbar(setMessage) }
+        viewModel.wallpaperSet.collect {
+            // 배경이 적용되지 않았으면 적용 화면을 바로 연다. 그때는 스낵바를 생략한다(plan-1.1.0.md §5).
+            val target = viewModel.album.value?.screen
+            val action = if (target != null) applyAfterPlay.handle(target) else ApplyAction.NONE
+            if (action != ApplyAction.OPEN_APPLY_SCREEN) snackbar.showSnackbar(setMessage)
+        }
+    }
+    val targetAlbums by viewModel.targetAlbums.collectAsStateWithLifecycle()
+    val sendMessages = SendMessages.load()
+    LaunchedEffect(viewModel) {
+        viewModel.sent.collect { (name, result) -> snackbar.showSnackbar(sendMessages.format(name, result)) }
     }
 
     val list = items
@@ -87,6 +103,8 @@ fun ImageViewerScreen(albumId: Long, imageId: Long, onBack: () -> Unit, onEditCr
     val pagerState = rememberPagerState(initialPage) { list.size }
     val current = list[pagerState.currentPage.coerceIn(0, list.lastIndex)]
     var deleting by remember { mutableStateOf<AlbumImageItem?>(null) }
+    // 보낼 이미지. 시트를 연 뒤 넘겨도 처음 고른 이미지를 보낸다.
+    var sendingImageId by remember { mutableStateOf<Long?>(null) }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         // 배경: 현재 이미지를 흐리고 어둡게 깐다.
@@ -144,6 +162,9 @@ fun ImageViewerScreen(albumId: Long, imageId: Long, onBack: () -> Unit, onEditCr
                 ViewerAction(Icons.Filled.Crop, stringResource(R.string.viewer_crop), enabled = !current.missing) {
                     onEditCrop(current.imageId)
                 }
+                ViewerAction(Icons.Filled.AddToPhotos, stringResource(R.string.send_to_album), enabled = !current.missing) {
+                    sendingImageId = current.imageId
+                }
                 ViewerAction(Icons.Filled.Delete, stringResource(R.string.delete), enabled = true) {
                     deleting = current
                 }
@@ -152,6 +173,16 @@ fun ImageViewerScreen(albumId: Long, imageId: Long, onBack: () -> Unit, onEditCr
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
     }
 
+    sendingImageId?.let { imageId ->
+        AlbumPickerSheet(
+            albums = targetAlbums,
+            sourceScreen = screen,
+            imageCount = 1,
+            onSend = { target -> viewModel.send(imageId, target) },
+            onCreateAndSend = { targetScreen, name -> viewModel.sendToNewAlbum(imageId, targetScreen, name) },
+            onDismiss = { sendingImageId = null },
+        )
+    }
     deleting?.let { item ->
         ConfirmDialog(
             title = stringResource(R.string.viewer_delete_title),
@@ -207,7 +238,7 @@ private fun ViewerAction(icon: ImageVector, label: String, enabled: Boolean, onC
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(36.dp))
         Text(label, color = tint, style = MaterialTheme.typography.labelLarge)

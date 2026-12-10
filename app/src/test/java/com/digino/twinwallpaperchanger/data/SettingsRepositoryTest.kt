@@ -51,4 +51,12 @@ class SettingsRepositoryTest {
         repo.setCommandTapLauncher(null)
         assertEquals(null, repo.settings.first().commandTapLauncher)
     }
+
+    @Test
+    fun `타이머 정지는 저장한 적이 없으면 꺼짐이고 바꾼 값이 유지된다`() = runTest {
+        val repo = SettingsRepository(PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder.root, "c.preferences_pb") })
+        assertEquals(false, repo.settings.first().pauseWhileScreenOff)
+        repo.setPauseWhileScreenOff(true)
+        assertEquals(true, repo.settings.first().pauseWhileScreenOff)
+    }
 }

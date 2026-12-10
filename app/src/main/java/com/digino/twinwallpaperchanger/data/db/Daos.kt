@@ -75,6 +75,15 @@ interface AlbumDao {
     @Query("UPDATE albums SET currentImageId = :imageId WHERE id = :albumId")
     suspend fun setCurrentImage(albumId: Long, imageId: Long?)
 
+    @Query("SELECT COALESCE(MAX(position), -1) FROM albums WHERE screen = :screen")
+    suspend fun maxPosition(screen: Screen): Int
+
+    @Query("SELECT id FROM albums WHERE screen = :screen ORDER BY position, id")
+    suspend fun orderedIds(screen: Screen): List<Long>
+
+    @Query("UPDATE albums SET position = :position WHERE id = :albumId")
+    suspend fun setPosition(albumId: Long, position: Int)
+
     @Query(
         """
         SELECT a.id, a.screen, a.name, a.createdAt, a.currentImageId,
@@ -90,7 +99,7 @@ interface AlbumDao {
         )
         LEFT JOIN image_crops c ON c.imageId = i.id AND c.screen = a.screen
         WHERE a.screen = :screen
-        ORDER BY a.createdAt, a.id
+        ORDER BY a.position, a.id
         """,
     )
     fun observeSummaries(screen: Screen): Flow<List<AlbumSummary>>
