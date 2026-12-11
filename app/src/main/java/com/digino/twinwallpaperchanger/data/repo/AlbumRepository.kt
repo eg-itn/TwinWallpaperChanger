@@ -113,17 +113,26 @@ class AlbumRepository(
      * 앨범에서 이미지를 뺀다. 현재 이미지였으면 다음 이미지로 옮기고(plan.md §5.1),
      * 그 앨범이 화면에 표시 중이었으면 타이머를 초기화한다.
      */
-    suspend fun removeImage(albumId: Long, imageId: Long) = db.withTransaction {
-        val album = albumDao.get(albumId) ?: return@withTransaction
+    suspend fun removeImage(albumId: Long, imageId: Long) {
+        removeImages(albumId, listOf(imageId))
+    }
+
+    /** 여러 장을 한꺼번에 뺀다(plan-seldel.md §2). 규칙은 [removeImage]와 같다. 실제로 뺀 개수를 돌려준다. */
+    suspend fun removeImages(albumId: Long, imageIds: Collection<Long>): Int = db.withTransaction {
+        val album = albumDao.get(albumId) ?: return@withTransaction 0
+        val ids = imageIds.distinct()
+        if (ids.isEmpty()) return@withTransaction 0
         val before = playlist(albumId)
-        if (albumImageDao.delete(albumId, imageId) == 0) return@withTransaction
-        val newCurrent = PlaybackRules.afterRemoval(before, imageId, album.currentImageId)
+        val removed = albumImageDao.deleteMany(albumId, ids)
+        if (removed == 0) return@withTransaction 0
+        val newCurrent = PlaybackRules.afterRemoval(before, ids.toSet(), album.currentImageId)
         albumDao.setCurrentImage(albumId, newCurrent)
         compactPositions(albumId)
         if (newCurrent != album.currentImageId && screenStateDao.get(album.screen)?.activeAlbumId == albumId) {
             screenStateDao.resetTimer(album.screen)
         }
         imageDao.deleteOrphans()
+        removed
     }
 
     /** 드래그 & 드롭 결과를 저장한다. [orderedImageIds]는 앨범의 이미지 전체여야 한다. */

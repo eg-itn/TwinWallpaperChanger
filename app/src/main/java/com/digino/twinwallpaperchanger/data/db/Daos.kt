@@ -158,6 +158,9 @@ interface AlbumImageDao {
 
     @Query("DELETE FROM album_images WHERE albumId = :albumId AND imageId = :imageId")
     suspend fun delete(albumId: Long, imageId: Long): Int
+
+    @Query("DELETE FROM album_images WHERE albumId = :albumId AND imageId IN (:imageIds)")
+    suspend fun deleteMany(albumId: Long, imageIds: List<Long>): Int
 }
 
 @Dao
@@ -183,8 +186,17 @@ interface ImageDao {
     @Query("UPDATE images SET missing = :missing WHERE id = :imageId")
     suspend fun setMissing(imageId: Long, missing: Boolean)
 
-    /** 어느 앨범에서도 쓰지 않는 이미지를 지운다(plan.md §4.1 고아 이미지 정리). */
-    @Query("DELETE FROM images WHERE id NOT IN (SELECT DISTINCT imageId FROM album_images)")
+    /**
+     * 어느 앨범에서도 쓰지 않고 크롭도 없는 이미지를 지운다(plan.md §4.1 고아 이미지 정리).
+     * 크롭이 있는 이미지는 남겨서, 같은 사진을 다시 추가하면 그 크롭을 이어서 쓴다(plan-memory-crop.md).
+     */
+    @Query(
+        """
+        DELETE FROM images
+        WHERE id NOT IN (SELECT DISTINCT imageId FROM album_images)
+          AND id NOT IN (SELECT DISTINCT imageId FROM image_crops)
+        """,
+    )
     suspend fun deleteOrphans(): Int
 }
 
@@ -198,6 +210,10 @@ interface CropDao {
 
     @Query("DELETE FROM image_crops WHERE imageId = :imageId AND screen = :screen")
     suspend fun delete(imageId: Long, screen: Screen)
+
+    /** 이미지의 외부·내부 크롭을 모두 지운다. */
+    @Query("DELETE FROM image_crops WHERE imageId = :imageId")
+    suspend fun deleteAll(imageId: Long)
 }
 
 @Dao

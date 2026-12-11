@@ -23,6 +23,7 @@ class ImageImporter(
     private val clock: Clock,
 ) {
     private val imageDao = db.imageDao()
+    private val cropDao = db.cropDao()
 
     suspend fun import(pickerUris: List<String>): ImportResult {
         val failed = mutableListOf<String>()
@@ -58,8 +59,7 @@ class ImageImporter(
                 if (meta == null) {
                     if (!image.missing) imageDao.setMissing(image.id, true)
                 } else {
-                    val updated = withMetadata(image, meta)
-                    if (updated != image) imageDao.update(updated)
+                    update(image, withMetadata(image, meta))
                 }
             }
         }
@@ -79,11 +79,22 @@ class ImageImporter(
     private suspend fun upsert(meta: MediaMetadata): Long {
         val existing = imageDao.findByMediaId(meta.mediaId)
         return if (existing != null) {
-            imageDao.update(withMetadata(existing, meta))
+            update(existing, withMetadata(existing, meta))
             existing.id
         } else {
             imageDao.insert(withMetadata(newImage(meta), meta))
         }
+    }
+
+    /**
+     * 기존 행을 갱신한다. 크기(회전 반영 후)가 바뀌었으면 원본이 편집됐거나 MediaStore ID가 다른 사진에 다시 쓰인 것이므로
+     * 기억한 크롭이 맞지 않는다. 크롭을 지워 기본값으로 돌린다(plan-memory-crop.md §2).
+     */
+    private suspend fun update(existing: ImageEntity, updated: ImageEntity) {
+        if (updated == existing) return
+        val known = existing.width > 0 && existing.height > 0
+        if (known && (updated.width != existing.width || updated.height != existing.height)) cropDao.deleteAll(existing.id)
+        imageDao.update(updated)
     }
 
     private fun newImage(meta: MediaMetadata) = ImageEntity(
@@ -101,13 +112,17 @@ class ImageImporter(
 
     private fun withMetadata(image: ImageEntity, meta: MediaMetadata): ImageEntity {
         val rotated = meta.orientation == 90 || meta.orientation == 270
+        // MediaStore에 크기가 없으면(0) 알고 있던 크기를 그대로 둔다. 새로 고침은 원본을 열어 크기를 읽지 않는다.
+        val width = if (rotated) meta.rawHeight else meta.rawWidth
+        val height = if (rotated) meta.rawWidth else meta.rawHeight
+        val sizeKnown = width > 0 && height > 0
         return image.copy(
             displayName = meta.displayName,
             relativePath = meta.relativePath,
             mimeType = meta.mimeType,
             sizeBytes = meta.sizeBytes,
-            width = if (rotated) meta.rawHeight else meta.rawWidth,
-            height = if (rotated) meta.rawWidth else meta.rawHeight,
+            width = if (sizeKnown) width else image.width,
+            height = if (sizeKnown) height else image.height,
             orientation = meta.orientation,
             dateTaken = meta.dateTaken ?: image.dateTaken,
             missing = false,

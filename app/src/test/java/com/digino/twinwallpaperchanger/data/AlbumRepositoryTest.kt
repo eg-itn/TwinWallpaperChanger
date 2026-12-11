@@ -76,20 +76,120 @@ class AlbumRepositoryTest : DbTestBase() {
     }
 
     @Test
-    fun `다른 앨범에서 쓰지 않는 이미지는 지우고 크롭도 함께 지운다`() = runTest {
+    fun `다른 앨범에서 쓰지 않고 크롭도 없는 이미지는 지운다`() = runTest {
         val first = albums.createAlbum(Screen.OUTER, "first")
         val second = albums.createAlbum(Screen.OUTER, "second")
         val (shared, only) = listOf(insertImage(1), insertImage(2))
         albums.addImages(first, listOf(shared, only))
         albums.addImages(second, listOf(shared))
-        db.cropDao().upsert(ImageCropEntity(only, Screen.OUTER, 0f, 0f, 1f, 1f, 0))
 
         albums.removeImage(first, only)
         albums.removeImage(first, shared)
 
         assertNull(db.imageDao().get(only))
-        assertNull(db.cropDao().get(only, Screen.OUTER))
         assertNotNull(db.imageDao().get(shared))
+    }
+
+    // --- 크롭 기억(plan-memory-crop.md) ---
+
+    @Test
+    fun `크롭이 있는 이미지는 모든 앨범에서 빼도 이미지와 크롭을 남긴다`() = runTest {
+        val album = albums.createAlbum(Screen.OUTER, "home")
+        val (outerCropped, innerCropped) = listOf(insertImage(1), insertImage(2))
+        albums.addImages(album, listOf(outerCropped, innerCropped))
+        val outerCrop = ImageCropEntity(outerCropped, Screen.OUTER, 0.1f, 0.2f, 0.6f, 0.9f, 0)
+        db.cropDao().upsert(outerCrop)
+        db.cropDao().upsert(ImageCropEntity(innerCropped, Screen.INNER, 0f, 0f, 0.5f, 0.5f, 0))
+
+        albums.removeImages(album, listOf(outerCropped, innerCropped))
+
+        assertNotNull(db.imageDao().get(outerCropped))
+        assertNotNull(db.imageDao().get(innerCropped))
+        assertEquals(outerCrop, db.cropDao().get(outerCropped, Screen.OUTER))
+        assertNotNull(db.cropDao().get(innerCropped, Screen.INNER))
+    }
+
+    @Test
+    fun `앨범을 지워도 크롭이 있는 이미지는 남고 크롭이 없는 이미지는 지운다`() = runTest {
+        val album = albums.createAlbum(Screen.INNER, "inner")
+        val (cropped, plain) = listOf(insertImage(1), insertImage(2))
+        albums.addImages(album, listOf(cropped, plain))
+        db.cropDao().upsert(ImageCropEntity(cropped, Screen.INNER, 0f, 0f, 0.5f, 0.5f, 0))
+
+        albums.deleteAlbum(album)
+
+        assertNotNull(db.imageDao().get(cropped))
+        assertNotNull(db.cropDao().get(cropped, Screen.INNER))
+        assertNull(db.imageDao().get(plain))
+    }
+
+    // --- 여러 장 빼기(plan-seldel.md) ---
+
+    @Test
+    fun `여러 장을 빼면 순서를 빈칸 없이 다시 매기고 뺀 개수를 돌려준다`() = runTest {
+        val album = albums.createAlbum(Screen.OUTER, "home")
+        val other = albums.createAlbum(Screen.OUTER, "other")
+        val (a, b, c, d, e) = listOf(insertImage(1), insertImage(2), insertImage(3), insertImage(4), insertImage(5))
+        albums.addImages(album, listOf(a, b, c, d))
+        albums.addImages(other, listOf(e))
+
+        val removed = albums.removeImages(album, listOf(b, d, e, b)) // e는 이 앨범에 없다. 중복은 한 번만
+
+        assertEquals(2, removed)
+        assertEquals(listOf(a, c), albums.orderedImageIds(album))
+        assertEquals(1, db.albumImageDao().maxPosition(album))
+        assertEquals(listOf(e), albums.orderedImageIds(other))
+    }
+
+    @Test
+    fun `표시 중인 앨범에서 현재 이미지를 포함해 빼면 다음 이미지로 옮기고 타이머를 초기화한다`() = runTest {
+        val album = albums.createAlbum(Screen.INNER, "inner")
+        val (a, b, c, d) = listOf(insertImage(1), insertImage(2), insertImage(3), insertImage(4))
+        albums.addImages(album, listOf(a, b, c, d))
+        playback.setImage(album, b)
+        db.screenStateDao().saveTimer(Screen.INNER, elapsedMs = 5_000, pendingSwitch = true)
+
+        albums.removeImages(album, listOf(b, c))
+
+        assertEquals(d, db.albumDao().get(album)!!.currentImageId)
+        val state = db.screenStateDao().get(Screen.INNER)!!
+        assertEquals(0L, state.elapsedMs)
+        assertFalse(state.pendingSwitch)
+    }
+
+    @Test
+    fun `현재 이미지를 빼지 않으면 타이머를 그대로 둔다`() = runTest {
+        val album = albums.createAlbum(Screen.INNER, "inner")
+        val (a, b, c) = listOf(insertImage(1), insertImage(2), insertImage(3))
+        albums.addImages(album, listOf(a, b, c))
+        playback.setImage(album, a)
+        db.screenStateDao().saveTimer(Screen.INNER, elapsedMs = 5_000, pendingSwitch = true)
+
+        albums.removeImages(album, listOf(b, c))
+
+        assertEquals(a, db.albumDao().get(album)!!.currentImageId)
+        val state = db.screenStateDao().get(Screen.INNER)!!
+        assertEquals(5_000L, state.elapsedMs)
+        assertTrue(state.pendingSwitch)
+    }
+
+    @Test
+    fun `모두 빼면 현재 이미지가 없고 다른 앨범에서 쓰지 않는 이미지는 지운다`() = runTest {
+        val album = albums.createAlbum(Screen.OUTER, "home")
+        val other = albums.createAlbum(Screen.OUTER, "other")
+        val (shared, only) = listOf(insertImage(1), insertImage(2))
+        albums.addImages(album, listOf(shared, only))
+        albums.addImages(other, listOf(shared))
+        playback.startAlbum(album)
+        db.cropDao().upsert(ImageCropEntity(shared, Screen.OUTER, 0f, 0f, 1f, 1f, 0))
+
+        assertEquals(2, albums.removeImages(album, listOf(shared, only)))
+
+        assertNull(db.albumDao().get(album)!!.currentImageId)
+        assertEquals(emptyList<Long>(), albums.orderedImageIds(album))
+        assertNull(db.imageDao().get(only))
+        assertNotNull(db.imageDao().get(shared))
+        assertNotNull(db.cropDao().get(shared, Screen.OUTER))
     }
 
     @Test

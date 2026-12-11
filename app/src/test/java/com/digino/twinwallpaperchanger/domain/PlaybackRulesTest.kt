@@ -60,4 +60,26 @@ class PlaybackRulesTest {
     fun `마지막 한 장을 빼면 null`() {
         assertNull(PlaybackRules.afterRemoval(items(5), removedId = 5, currentId = 5))
     }
+    // --- 여러 장 빼기(plan-seldel.md §2) ---
+
+    @Test
+    fun `여러 장을 빼도 현재 이미지를 빼지 않으면 그대로`() {
+        assertEquals(2L, PlaybackRules.afterRemoval(items(1, 2, 3, 4), removedIds = setOf(1, 3, 4), currentId = 2))
+    }
+
+    @Test
+    fun `현재 이미지와 그다음 이미지들을 빼면 빼지 않은 다음 이미지가 현재가 된다`() {
+        val list = items(1, 2, 3, 4, 5)
+        assertEquals(5L, PlaybackRules.afterRemoval(list, removedIds = setOf(2, 3, 4), currentId = 2))
+        // 끝에서 처음으로 넘어간다.
+        assertEquals(2L, PlaybackRules.afterRemoval(list, removedIds = setOf(4, 5, 1), currentId = 4))
+        // 깨진 이미지는 건너뛴다.
+        assertEquals(4L, PlaybackRules.afterRemoval(items(1, 2, 3, 4, missing = setOf(3)), removedIds = setOf(1, 2), currentId = 1))
+    }
+
+    @Test
+    fun `모두 빼거나 남은 이미지가 모두 깨졌으면 null`() {
+        assertNull(PlaybackRules.afterRemoval(items(1, 2, 3), removedIds = setOf(1, 2, 3), currentId = 2))
+        assertNull(PlaybackRules.afterRemoval(items(1, 2, 3, missing = setOf(3)), removedIds = setOf(1, 2), currentId = 1))
+    }
 }

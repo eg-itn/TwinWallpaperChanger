@@ -1,11 +1,15 @@
 package com.digino.twinwallpaperchanger.data
 
+import com.digino.twinwallpaperchanger.data.db.ImageCropEntity
 import com.digino.twinwallpaperchanger.data.media.ImageImporter
 import com.digino.twinwallpaperchanger.data.media.MediaMetadata
 import com.digino.twinwallpaperchanger.data.media.MediaSource
+import com.digino.twinwallpaperchanger.data.repo.AlbumRepository
+import com.digino.twinwallpaperchanger.domain.model.Screen
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -112,6 +116,73 @@ class ImageImporterTest : DbTestBase() {
         val image = db.imageDao().get(id)!!
         assertFalse(image.missing)
         assertEquals("back.jpg", image.displayName)
+    }
+
+    // --- 크롭 기억(plan-memory-crop.md) ---
+
+    private fun crop(imageId: Long, screen: Screen = Screen.OUTER) = ImageCropEntity(imageId, screen, 0.1f, 0.2f, 0.6f, 0.9f, 0)
+
+    @Test
+    fun `모든 앨범에서 뺀 사진을 다시 가져오면 같은 이미지와 크롭을 쓴다`() = runTest {
+        val albums = AlbumRepository(db, clock)
+        val album = albums.createAlbum(Screen.OUTER, "home")
+        source.add(9)
+        val id = importer.import(listOf(pickerUri(9))).imageIds.single()
+        albums.addImages(album, listOf(id))
+        db.cropDao().upsert(crop(id))
+        albums.removeImage(album, id)
+
+        val again = importer.import(listOf(pickerUri(9))).imageIds.single()
+        albums.addImages(album, listOf(again))
+
+        assertEquals(id, again)
+        assertEquals(crop(id), db.cropDao().get(again, Screen.OUTER))
+    }
+
+    @Test
+    fun `크기가 바뀐 채로 다시 가져오면 크롭을 지운다`() = runTest {
+        source.add(9, width = 1080, height = 2520)
+        val id = importer.import(listOf(pickerUri(9))).imageIds.single()
+        db.cropDao().upsert(crop(id))
+        db.cropDao().upsert(crop(id, Screen.INNER))
+
+        source.add(9, width = 1000, height = 2000)
+        importer.import(listOf(pickerUri(9)))
+
+        assertNull(db.cropDao().get(id, Screen.OUTER))
+        assertNull(db.cropDao().get(id, Screen.INNER))
+        assertEquals(1000, db.imageDao().get(id)!!.width)
+    }
+
+    @Test
+    fun `새로 고칠 때 크기가 바뀌면 크롭을 지우고 같으면 남긴다`() = runTest {
+        source.add(9)
+        val id = importer.import(listOf(pickerUri(9))).imageIds.single()
+        db.cropDao().upsert(crop(id))
+
+        source.add(9, name = "renamed.jpg")
+        importer.refresh(listOf(db.imageDao().get(id)!!))
+        assertNotNull(db.cropDao().get(id, Screen.OUTER))
+
+        // 회전해서 가로세로가 바뀌었다.
+        source.add(9, orientation = 90)
+        importer.refresh(listOf(db.imageDao().get(id)!!))
+        assertNull(db.cropDao().get(id, Screen.OUTER))
+    }
+
+    @Test
+    fun `새로 고칠 때 MediaStore에 크기가 없으면 알고 있던 크기와 크롭을 그대로 둔다`() = runTest {
+        source.add(9)
+        val id = importer.import(listOf(pickerUri(9))).imageIds.single()
+        db.cropDao().upsert(crop(id))
+
+        source.add(9, width = 0, height = 0)
+        importer.refresh(listOf(db.imageDao().get(id)!!))
+
+        val image = db.imageDao().get(id)!!
+        assertEquals(1080, image.width)
+        assertEquals(2520, image.height)
+        assertNotNull(db.cropDao().get(id, Screen.OUTER))
     }
 
     @Test

@@ -81,6 +81,8 @@
     <string name="viewer_original">원본 전체</string>
     <string name="viewer_delete_title">앨범에서 삭제할까요?</string>
     <string name="viewer_delete_message">원본 사진은 지우지 않습니다.</string>
+    <string name="delete_selected_title">사진 %1$d장을 앨범에서 삭제할까요?</string>
+    <string name="delete_selected_done">%1$d장을 앨범에서 삭제했습니다</string>
 
     <!-- 표시 범위 편집 (plan.md §6.5) -->
     <string name="crop_reset">리셋</string>
@@ -131,7 +133,7 @@
     <string name="help_apply_title">배경 적용하기</string>
     <string name="help_apply_body">• 외부 화면과 내부 화면의 배경은 따로 저장됩니다. 기기를 접은 상태에서 한 번, 편 상태에서 한 번 \"적용하기\"를 눌러 주세요.\n• 배경이 적용되지 않은 화면에서 앨범을 \"시작\"하거나 \"배경으로 설정\"하면 적용 화면이 바로 열립니다.\n• 적용 화면에서는 \"홈 화면 및 잠금화면\"을 고르세요. \"홈 화면\"만 고르면 잠금화면에는 다른 배경이 나옵니다.\n• 앱을 강제 종료하면 시스템이 배경을 기본값으로 되돌립니다. 그때는 다시 적용해 주세요.</string>
     <string name="help_album_title">앨범</string>
-    <string name="help_album_body">• 외부 앨범과 내부 앨범은 따로 관리합니다. 각 화면에 표시할 앨범을 \"시작\"으로 고릅니다.\n• 앨범 카드를 길게 눌러 끌면 순서를 바꿀 수 있습니다.\n• 사진을 탭하면 뷰어가 열리고, \"크롭\"으로 화면에 보일 범위를 정할 수 있습니다.\n• 같은 사진의 표시 범위는 같은 화면 종류의 앨범끼리 공유됩니다.\n• 앨범의 \"선택\"이나 뷰어의 \"보내기\"로 다른 앨범(외부↔내부 포함)에 사진을 복사할 수 있습니다.</string>
+    <string name="help_album_body">• 외부 앨범과 내부 앨범은 따로 관리합니다. 각 화면에 표시할 앨범을 \"시작\"으로 고릅니다.\n• 앨범 카드를 길게 눌러 끌면 순서를 바꿀 수 있습니다.\n• 사진을 탭하면 뷰어가 열리고, \"크롭\"으로 화면에 보일 범위를 정할 수 있습니다.\n• 같은 사진의 표시 범위는 같은 화면 종류의 앨범끼리 공유됩니다. 앨범에서 지운 뒤 다시 추가해도 기억합니다.\n• 앨범의 \"선택\"으로 여러 장을 다른 앨범(외부↔내부 포함)에 보내거나 앨범에서 삭제할 수 있습니다. 뷰어의 \"보내기\"로는 한 장씩 보냅니다.</string>
     <string name="help_interval_title">전환 주기</string>
     <string name="help_interval_body">• 화면이 꺼져 있어도 시간이 흐릅니다. 접거나 펴서 쓰지 않는 쪽 화면도 꺼진 화면으로 봅니다.\n• 꺼진 화면에서 주기가 되면 거기서 멈췄다가, 그 화면이 보일 때 한 장만 바뀝니다.\n• 설정의 \"화면이 꺼져 있을 때 타이머 정지\"를 켜면 꺼져 있는 동안(쓰지 않는 쪽 화면 포함) 시간이 멈춥니다.\n• 다른 앱을 쓰는 중에 주기가 되면, 홈 화면으로 돌아올 때 바뀝니다.</string>
     <string name="help_gesture_title">홈 화면 제스처</string>

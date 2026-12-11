@@ -32,6 +32,9 @@ sealed interface AlbumDetailEvent {
 
     /** 다른 앨범으로 보냈다(plan-1.1.0.md §3). */
     data class Sent(val albumName: String, val result: CopyImagesResult) : AlbumDetailEvent
+
+    /** 선택한 사진을 앨범에서 뺐다(plan-seldel.md). */
+    data class Deleted(val count: Int) : AlbumDetailEvent
 }
 
 class AlbumDetailViewModel(
@@ -146,6 +149,16 @@ class AlbumDetailViewModel(
         viewModelScope.launch {
             val result = albums.copyImages(albumId, target.id, ids)
             _events.send(AlbumDetailEvent.Sent(target.name, result))
+        }
+    }
+
+    /** 선택한 사진을 앨범에서 한꺼번에 뺀다(plan-seldel.md §1). 원본은 지우지 않는다. */
+    fun deleteSelected() {
+        val ids = _selection.value?.takeIf { it.isNotEmpty() } ?: return
+        endSelection()
+        viewModelScope.launch {
+            val removed = albums.removeImages(albumId, ids)
+            if (removed > 0) _events.send(AlbumDetailEvent.Deleted(removed))
         }
     }
 

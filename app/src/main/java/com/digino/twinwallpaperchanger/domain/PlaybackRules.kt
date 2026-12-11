@@ -34,13 +34,19 @@ object PlaybackRules {
      * [removedId]를 앨범에서 뺀 뒤의 현재 이미지. 현재 이미지를 뺐으면 그다음 재생 가능한 이미지,
      * 남은 이미지가 없으면 null. 다른 이미지를 뺐으면 현재 이미지를 그대로 둔다.
      */
-    fun afterRemoval(items: List<PlaylistItem>, removedId: Long, currentId: Long?): Long? {
-        if (currentId != removedId) return currentId
-        val index = items.indexOfFirst { it.imageId == removedId }
-        val remaining = items.filter { it.imageId != removedId }
-        if (remaining.isEmpty()) return null
-        // 뺀 이미지가 있던 자리에서 다음 방향으로 찾는다.
-        val rotated = remaining.drop(index.coerceAtLeast(0)) + remaining.take(index.coerceAtLeast(0))
+    fun afterRemoval(items: List<PlaylistItem>, removedId: Long, currentId: Long?): Long? =
+        afterRemoval(items, setOf(removedId), currentId)
+
+    /**
+     * [removedIds]를 한꺼번에 뺀 뒤의 현재 이미지(plan-seldel.md §2). 현재 이미지를 뺐으면 그 자리 다음부터 한 바퀴 돌며
+     * 빼지 않았고 재생 가능한 첫 이미지, 없으면 null.
+     */
+    fun afterRemoval(items: List<PlaylistItem>, removedIds: Set<Long>, currentId: Long?): Long? {
+        if (currentId !in removedIds) return currentId
+        val index = items.indexOfFirst { it.imageId == currentId }.coerceAtLeast(0)
+        // 뺀 현재 이미지가 있던 자리에서 다음 방향으로 찾는다.
+        val rotated = (items.drop(index) + items.take(index)).filter { it.imageId !in removedIds }
+        if (rotated.isEmpty()) return null
         return firstPlayable(rotated)
     }
 }

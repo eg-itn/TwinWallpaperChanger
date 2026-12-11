@@ -13,6 +13,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.filled.AddToPhotos
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Deselect
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlayArrow
@@ -68,6 +70,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -117,6 +120,7 @@ fun AlbumDetailScreen(
     var permissionProblem by remember { mutableStateOf<MediaAccess?>(null) }
     var brokenImage by remember { mutableStateOf<AlbumImageItem?>(null) }
     var sending by remember { mutableStateOf(false) }
+    var deletingSelected by remember { mutableStateOf(false) }
 
     // 선택 모드에서 뒤로 가기는 선택 모드만 끝낸다(plan-1.1.0.md §3.2).
     BackHandler(enabled = selection != null) { viewModel.endSelection() }
@@ -160,6 +164,7 @@ fun AlbumDetailScreen(
                     if (result == SnackbarResult.ActionPerformed) viewModel.undoSort(event.previousOrder)
                 }
                 is AlbumDetailEvent.Sent -> snackbar.showSnackbar(sendMessages.format(event.albumName, event.result))
+                is AlbumDetailEvent.Deleted -> snackbar.showSnackbar(messages.deleted(event.count))
             }
         }
     }
@@ -179,6 +184,7 @@ fun AlbumDetailScreen(
                         onClose = viewModel::endSelection,
                         onToggleAll = viewModel::toggleSelectAll,
                         onSend = { sending = true },
+                        onDelete = { deletingSelected = true },
                     )
                 } else TopAppBar(
                     title = {
@@ -263,6 +269,16 @@ fun AlbumDetailScreen(
             onDismiss = { sorting = false },
         )
     }
+    if (deletingSelected) {
+        val count = selection?.size ?: 0
+        ConfirmDialog(
+            title = stringResource(R.string.delete_selected_title, count),
+            message = stringResource(R.string.viewer_delete_message),
+            confirmLabel = stringResource(R.string.image_remove_from_album),
+            onConfirm = viewModel::deleteSelected,
+            onDismiss = { deletingSelected = false },
+        )
+    }
     brokenImage?.let { item ->
         ConfirmDialog(
             title = stringResource(R.string.image_missing_title),
@@ -285,6 +301,11 @@ fun AlbumDetailScreen(
     }
 }
 
+private const val GRID_COLUMNS = 3
+private val GRID_SIDE = 8.dp
+private val GRID_EDGE = 8.dp
+private val GRID_SPACING = 6.dp
+
 /** 썸네일은 대상 화면 비율. 길게 눌러 끌면 순서를 바꾼다(plan.md §6.3). */
 @Composable
 private fun ImageGrid(
@@ -298,50 +319,62 @@ private fun ImageGrid(
 ) {
     val haptic = LocalHapticFeedback.current
     var ordered by remember(items) { mutableStateOf(items) }
-    val gridState = rememberLazyGridState()
-    val reorderState = rememberReorderableLazyGridState(gridState) { from, to ->
-        ordered = ordered.toMutableList().apply { add(to.index, removeAt(from.index)) }
-        haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-    }
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(3),
-        state = gridState,
-        contentPadding = PaddingValues(
-            start = 8.dp,
-            top = contentPadding.calculateTopPadding() + 8.dp,
-            end = 8.dp,
-            bottom = contentPadding.calculateBottomPadding() + 8.dp,
-        ),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        items(ordered, key = { it.imageId }) { item ->
-            ReorderableItem(reorderState, key = item.imageId) { dragging ->
-                val scale by animateFloatAsState(if (dragging) 1.06f else 1f, label = "dragScale")
-                Thumbnail(
-                    item = item,
-                    isCurrent = item.imageId == currentImageId,
-                    selected = selection?.contains(item.imageId),
-                    aspect = aspect,
-                    modifier = Modifier
-                        .graphicsLayer {
-                            scaleX = scale
-                            scaleY = scale
-                        }
-                        // 선택 모드에서는 드래그 정렬을 끈다.
-                        .then(
-                            if (selection != null) {
-                                Modifier
-                            } else {
-                                Modifier.longPressDraggableHandle(
-                                    onDragStarted = { haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
-                                    onDragStopped = { onReorder(ordered.map { it.imageId }) },
-                                )
-                            },
-                        )
-                        .clickable { onClick(item) },
-                )
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // 처음 열 때 현재 이미지가 가운데쯤 보이게 한다(plan-autoscroll.md). 처음 위치는 상태를 처음 만들 때만 쓰이고,
+        // 뒤로 가기로 돌아오면 저장된 스크롤 위치가 복원된다.
+        val density = LocalDensity.current
+        val topPadding = contentPadding.calculateTopPadding() + GRID_EDGE
+        val bottomPadding = contentPadding.calculateBottomPadding() + GRID_EDGE
+        val initialIndex = with(density) {
+            val cellWidth = (maxWidth - GRID_SIDE * 2 - GRID_SPACING * (GRID_COLUMNS - 1)) / GRID_COLUMNS
+            GridScroll.initialIndex(
+                currentIndex = items.indexOfFirst { it.imageId == currentImageId },
+                columns = GRID_COLUMNS,
+                viewportPx = (maxHeight - topPadding - bottomPadding).toPx(),
+                cellPx = cellWidth.toPx() / aspect,
+                spacingPx = GRID_SPACING.toPx(),
+            )
+        }
+        val gridState = rememberLazyGridState(initialFirstVisibleItemIndex = initialIndex)
+        val reorderState = rememberReorderableLazyGridState(gridState) { from, to ->
+            ordered = ordered.toMutableList().apply { add(to.index, removeAt(from.index)) }
+            haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+        }
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(GRID_COLUMNS),
+            state = gridState,
+            contentPadding = PaddingValues(start = GRID_SIDE, top = topPadding, end = GRID_SIDE, bottom = bottomPadding),
+            horizontalArrangement = Arrangement.spacedBy(GRID_SPACING),
+            verticalArrangement = Arrangement.spacedBy(GRID_SPACING),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            items(ordered, key = { it.imageId }) { item ->
+                ReorderableItem(reorderState, key = item.imageId) { dragging ->
+                    val scale by animateFloatAsState(if (dragging) 1.06f else 1f, label = "dragScale")
+                    Thumbnail(
+                        item = item,
+                        isCurrent = item.imageId == currentImageId,
+                        selected = selection?.contains(item.imageId),
+                        aspect = aspect,
+                        modifier = Modifier
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                            }
+                            // 선택 모드에서는 드래그 정렬을 끈다.
+                            .then(
+                                if (selection != null) {
+                                    Modifier
+                                } else {
+                                    Modifier.longPressDraggableHandle(
+                                        onDragStarted = { haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
+                                        onDragStopped = { onReorder(ordered.map { it.imageId }) },
+                                    )
+                                },
+                            )
+                            .clickable { onClick(item) },
+                    )
+                }
             }
         }
     }
@@ -419,6 +452,7 @@ private fun SelectionTopBar(
     onClose: () -> Unit,
     onToggleAll: () -> Unit,
     onSend: () -> Unit,
+    onDelete: () -> Unit,
 ) {
     TopAppBar(
         title = { Text(stringResource(R.string.selection_count, count)) },
@@ -437,6 +471,9 @@ private fun SelectionTopBar(
             }
             IconButton(onClick = onSend, enabled = count > 0) {
                 Icon(Icons.Filled.AddToPhotos, contentDescription = stringResource(R.string.send_to_album))
+            }
+            IconButton(onClick = onDelete, enabled = count > 0) {
+                Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.delete))
             }
         },
     )
@@ -498,7 +535,10 @@ private class DetailMessages(
     private val failedFormat: String,
     val sorted: String,
     val undo: String,
+    private val deletedFormat: String,
 ) {
+    fun deleted(count: Int): String = deletedFormat.format(count)
+
     fun imported(event: AlbumDetailEvent.Imported): String = buildList {
         add(addedFormat.format(event.added))
         if (event.skipped > 0) add(skippedFormat.format(event.skipped))
@@ -513,6 +553,7 @@ private class DetailMessages(
             failedFormat = stringResource(R.string.import_failed),
             sorted = stringResource(R.string.sort_done),
             undo = stringResource(R.string.undo),
+            deletedFormat = stringResource(R.string.delete_selected_done),
         )
     }
 }
